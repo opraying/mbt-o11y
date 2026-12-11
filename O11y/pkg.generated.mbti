@@ -1,0 +1,312 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/o11y/O11y"
+
+import {
+  "moonbitlang/core/debug",
+  "opraying/colors/Colors",
+  "opraying/ui-host/UiCanvas",
+  "opraying/ui-kit/UiKitChart",
+}
+
+// Values
+pub fn default_palette() -> Array[@Colors.Color]
+
+pub fn emit_overlay(@UiCanvas.DrawBatchBuilder, ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> Unit
+
+pub fn emit_plot(@UiCanvas.DrawBatchBuilder, ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> Unit
+
+pub fn flame_layout(ProfileNode, Double, rect_y? : Double, row_h? : Double, direction_up? : Bool) -> Array[FlameFrame]
+
+pub fn flame_palette() -> Array[@Colors.Color]
+
+pub fn format_time_clock(Double) -> String
+
+pub fn format_value(Double, unit? : String) -> String
+
+pub fn log_window(Array[LogEntry], first_row? : Int32, row_count? : Int32) -> Array[LogEntry]
+
+pub fn matched_value(ProfileNode, String) -> Double
+
+pub fn profile_depth(ProfileNode) -> Int32
+
+pub fn profile_from_folded(String) -> ProfileNode
+
+pub fn profile_from_stacks(Array[(Array[String], Double)]) -> ProfileNode
+
+pub fn render_bars(Array[(String, Double)], @UiKitChart.PlotRect, palette? : Array[@Colors.Color], bg? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+
+pub fn render_flame(Array[FlameFrame], @UiKitChart.PlotRect, palette? : Array[@Colors.Color], highlight? : String, text_color? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+
+pub fn render_heatmap(HeatmapStore, @UiKitChart.PlotRect, HeatmapView, bg? : @Colors.Color, pct_colors? : Array[@Colors.Color]) -> @UiCanvas.DrawBatchBuilder
+
+pub fn render_log_volume(LogStore, @UiKitChart.PlotRect, Double, Double, bucket_count? : Int32, filter? : LogFilter, bg? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+
+pub fn render_merged(ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> @UiCanvas.DrawBatchBuilder
+
+pub fn render_overlay(ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> @UiCanvas.DrawBatchBuilder
+
+pub fn render_plot(ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> @UiCanvas.DrawBatchBuilder
+
+pub fn render_waterfall(TraceModel, @UiKitChart.PlotRect, label_width? : Double, row_height? : Double, first_row? : Int32, row_count? : Int32, selected_id? : String?, fade_non_critical? : Bool, minimap_height? : Double, right_gutter? : Double, segmented? : Bool, palette? : Array[@Colors.Color], bg? : @Colors.Color, label_color? : @Colors.Color, error_color? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+
+pub fn sort_profile(ProfileNode) -> Unit
+
+pub fn summarize_traces(Array[Span]) -> Array[TraceSummary]
+
+pub fn top_functions(ProfileNode, limit? : Int32) -> Array[(String, Double, Double)]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) struct Annotation {
+  time : Double
+  label : String
+}
+
+pub struct ChartEngine {
+  // private fields
+}
+pub fn ChartEngine::annotations(Self) -> Array[Annotation]
+pub fn ChartEngine::attach(Self, TimeSeriesStore) -> Unit
+pub fn ChartEngine::back(Self) -> Bool
+pub fn ChartEngine::begin_selection(Self, Double) -> Unit
+pub fn ChartEngine::can_back(Self) -> Bool
+pub fn ChartEngine::clear_cursor(Self) -> Unit
+pub fn ChartEngine::clear_selection(Self) -> Unit
+pub fn ChartEngine::cursor_frac(Self) -> Double?
+pub fn ChartEngine::cursor_index(Self) -> Int32
+pub fn ChartEngine::cursor_values(Self) -> Array[Double?]
+pub fn ChartEngine::end_selection(Self, Double) -> Unit
+pub fn ChartEngine::following(Self) -> Bool
+pub fn ChartEngine::move_cursor_to_frac(Self, Double) -> Unit
+pub fn ChartEngine::new(Array[String], window_ms? : Double, thresholds? : Array[Threshold], unit? : String, annotations? : Array[Annotation]) -> Self
+pub fn ChartEngine::pan_by(Self, Double) -> Unit
+pub fn ChartEngine::reset(Self) -> Unit
+pub fn ChartEngine::selection_fracs(Self) -> (Double, Double)?
+pub fn ChartEngine::series(Self) -> Array[SeriesMeta]
+pub fn ChartEngine::set_range(Self, Double, Double) -> Unit
+pub fn ChartEngine::set_soft_bounds(Self, min~ : Double?, max~ : Double?) -> Unit
+pub fn ChartEngine::set_unit(Self, String) -> Unit
+pub fn ChartEngine::set_width_px(Self, Int32) -> Unit
+pub fn ChartEngine::store(Self) -> TimeSeriesStore?
+pub fn ChartEngine::sync_follow(Self) -> Unit
+pub fn ChartEngine::thresholds(Self) -> Array[Threshold]
+pub fn ChartEngine::toggle_series(Self, Int32) -> Unit
+pub fn ChartEngine::unit(Self) -> String
+pub fn ChartEngine::viewport(Self) -> (Double, Double)
+pub fn ChartEngine::width_px(Self) -> Int32
+pub fn ChartEngine::y_range(Self) -> (Double, Double)
+pub fn ChartEngine::zoom_at(Self, Double, Double) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ChartTheme {
+  background : @Colors.Color
+  text : @Colors.Color
+  muted : @Colors.Color
+  grid : @Colors.Color
+  cursor : @Colors.Color
+  selection : @Colors.Color
+  error : @Colors.Color
+  palette : Array[@Colors.Color]
+}
+pub fn ChartTheme::dark() -> Self
+pub fn ChartTheme::default() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Exemplar {
+  time : Double
+  value : Double
+  id : String
+  is_error : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FlameFrame {
+  name : String
+  module_name : String
+  depth : Int32
+  x : Double
+  w : Double
+  y : Double
+  h : Double
+  value : Double
+  self_value : Double
+}
+
+pub struct HeatmapStore {
+  // private fields
+}
+pub fn HeatmapStore::add(Self, Double, Double) -> Unit
+pub fn HeatmapStore::add_exemplar(Self, Exemplar) -> Unit
+pub fn HeatmapStore::bucket_count(Self, Int64, Int32) -> Int32
+pub fn HeatmapStore::bucket_fraction(Self, Int32) -> Double
+pub fn HeatmapStore::bucket_of(Self, Double) -> Int32
+pub fn HeatmapStore::column_total(Self, Int64) -> Int32
+pub fn HeatmapStore::exemplar_at(Self, Int64, Int32) -> Exemplar?
+pub fn HeatmapStore::new(step_ms? : Double, min? : Double, max? : Double, buckets? : Int32, max_columns? : Int32) -> Self
+pub fn HeatmapStore::percentile(Self, Int64, Double) -> Double?
+pub fn HeatmapStore::value_at_fraction(Self, Double) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) struct HeatmapView {
+  x0 : Double
+  x1 : Double
+  percentiles : Array[Double]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LogBucket {
+  start_ms : Double
+  debug : Int32
+  info : Int32
+  warn : Int32
+  error : Int32
+}
+pub fn LogBucket::total(Self) -> Int32
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LogEntry {
+  time_ms : Double
+  level : LogLevel
+  message : String
+  service : String
+  trace_id : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct LogFilter {
+  levels : Array[LogLevel]
+  text : String
+  from_ms : Double?
+  to_ms : Double?
+}
+pub fn LogFilter::all() -> Self
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LogLevel {
+  Debug
+  Info
+  Warn
+  Error
+}
+pub fn LogLevel::color(Self) -> @Colors.Color
+pub fn LogLevel::from_str(String) -> Self
+pub fn LogLevel::label(Self) -> String
+
+pub struct LogStore {
+  // private fields
+}
+pub fn LogStore::append(Self, LogEntry) -> Unit
+pub fn LogStore::clear(Self) -> Unit
+pub fn LogStore::histogram(Self, Double, Double, bucket_count? : Int32, filter? : LogFilter) -> Array[LogBucket]
+pub fn LogStore::length(Self) -> Int32
+pub fn LogStore::level_counts(Self, LogFilter) -> Array[(LogLevel, Int32)]
+pub fn LogStore::new(max_entries? : Int32) -> Self
+pub fn LogStore::query(Self, LogFilter) -> Array[LogEntry]
+pub fn LogStore::recent(Self, count? : Int32) -> Array[LogEntry]
+pub fn LogStore::set_entries(Self, Array[LogEntry]) -> Unit
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ProfileNode {
+  name : String
+  mut value : Double
+  children : Array[ProfileNode]
+}
+pub fn ProfileNode::make(String) -> Self
+pub fn ProfileNode::self_value(Self) -> Double
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SeriesMeta {
+  label : String
+  show : Bool
+  span_gaps : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Span {
+  span_id : String
+  trace_id : String
+  parent_id : String?
+  name : String
+  service : String
+  start_ms : Double
+  duration_ms : Double
+  is_error : Bool
+  events : Array[SpanEvent]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct SpanEvent {
+  offset_ms : Double
+  name : String
+  is_error : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Threshold {
+  value : Double
+  label : String
+  dash : Bool
+}
+
+pub struct TimeSeriesStore {
+  // private fields
+}
+pub fn TimeSeriesStore::append(Self, Double, Array[Double]) -> Unit
+pub fn TimeSeriesStore::append_batch(Self, Array[Double], Array[Array[Double]]) -> Unit
+pub fn TimeSeriesStore::clear(Self) -> Unit
+pub fn TimeSeriesStore::extent_range(Self, Int32, Double, Double) -> (Double, Double)
+pub fn TimeSeriesStore::length(Self) -> Int32
+pub fn TimeSeriesStore::lower_bound(Self, Double) -> Int32
+pub fn TimeSeriesStore::nearest(Self, Double) -> Int32
+pub fn TimeSeriesStore::new(series? : Int32, max_points? : Int32) -> Self
+pub fn TimeSeriesStore::range_minmax(Self, Int32, Int32, Int32) -> (Double, Double, Int32, Int32)
+pub fn TimeSeriesStore::series_count(Self) -> Int32
+pub fn TimeSeriesStore::set_data(Self, Array[Double], Array[Array[Double]]) -> Unit
+pub fn TimeSeriesStore::trace(Self, Int32, Double, Double, Double, Double, Int32, span_gaps? : Bool) -> (Array[Double], Array[Double])
+pub fn TimeSeriesStore::upper_bound(Self, Double) -> Int32
+pub fn TimeSeriesStore::version(Self) -> Int32
+pub fn TimeSeriesStore::x(Self, Int32) -> Double
+pub fn TimeSeriesStore::y(Self, Int32, Int32) -> Double
+
+pub struct TraceModel {
+  // private fields
+}
+pub fn TraceModel::extent(Self) -> (Double, Double)
+pub fn TraceModel::from_spans(Array[Span], collapsed? : Array[String]) -> Self
+pub fn TraceModel::row_count(Self) -> Int32
+pub fn TraceModel::rows(Self) -> Array[WaterfallRow]
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TraceSummary {
+  trace_id : String
+  root_name : String
+  root_service : String
+  services : Array[String]
+  span_count : Int32
+  duration_ms : Double
+  start_ms : Double
+  is_error : Bool
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct WaterfallRow {
+  span_id : String
+  trace_id : String
+  has_children : Bool
+  ancestor_lines : Array[Bool]
+  name : String
+  service : String
+  depth : Int32
+  start_ms : Double
+  duration_ms : Double
+  self_ms : Double
+  is_error : Bool
+  on_critical_path : Bool
+  events : Array[SpanEvent]
+}
+
+// Type aliases
+
+// Traits

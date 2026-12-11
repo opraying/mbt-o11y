@@ -1,0 +1,17 @@
+// Standardized Canvas2D-style facade (`opraying/o11y/WebCanvas`, `native+js`):
+// familiar web-canvas vocabulary (state, path, dash, text) compiling to the
+// canonical HDB1 batch (`opraying/ui-host/UiCanvas`). This is the user-facing
+// standard; HDB1 remains the wire fast path underneath.
+import {
+  "opraying/colors/Colors" @color,
+  "opraying/ui-host/UiCanvas",
+  "moonbitlang/core/math",
+}
+
+import {
+  "opraying/colors/Colors" @color,
+  "opraying/ui-host/UiCanvas",
+  "opraying/o11y/WebCanvas" @wc,
+} for "test"
+
+supported_targets = "native+js"

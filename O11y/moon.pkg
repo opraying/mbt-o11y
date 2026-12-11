@@ -1,0 +1,19 @@
+// Observability engines (`opraying/o11y/O11y`, `native+js`, zero FFI):
+// columnar time-series store with min/max pyramid + M4 tracing, a pure chart
+// viewport engine, HDB1 plot/overlay renderers, and heatmap / flame graph /
+// trace waterfall engines + renderers. Component shells live in `O11yUi`.
+import {
+  "opraying/colors/Colors" @color,
+  "opraying/ui-host/UiCanvas",
+  "opraying/ui-kit/UiKitChart" @chart,
+  "moonbitlang/core/double",
+  "moonbitlang/core/math",
+}
+
+import {
+  "opraying/ui-host/UiCanvas",
+  "opraying/ui-kit/UiKitChart" @chart,
+  "opraying/o11y/O11y" @o11y,
+} for "test"
+
+supported_targets = "native+js"

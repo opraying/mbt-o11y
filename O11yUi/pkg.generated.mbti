@@ -1,0 +1,41 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/o11y/O11yUi"
+
+import {
+  "opraying/colors/Colors",
+  "opraying/o11y/O11y",
+  "opraying/ui-host/UiHost",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui/Ui",
+}
+
+// Values
+pub fn[Msg, R] bar_chart(Array[(String, Double)], width? : Double, height? : Double, palette? : Array[@Colors.Color], bg? : @Colors.Color, id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] fill_canvas_node(String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] flame_graph_chart(@O11y.ProfileNode, width? : Double, row_h? : Double, highlight? : String, palette? : Array[@Colors.Color], id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] heatmap_chart(@O11y.HeatmapStore, Double, Double, width? : Double, height? : Double, percentiles? : Array[Double], bg? : @Colors.Color, id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] log_list(Array[@O11y.LogEntry], width? : Double, row_height? : Double, selected_index? : Int32?, expanded_index? : Int32?, on_select? : ((Int32) -> Msg?)?, id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] log_volume_chart(@O11y.LogStore, Double, Double, width? : Double, height? : Double, bucket_count? : Int32, filter? : @O11y.LogFilter, bg? : @Colors.Color, id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Node] sync_o11y_canvas(@UiHost.UiHostSession[Node], String, (Double, Double) -> Bytes) -> Unit
+
+pub fn[Msg, R] time_series_canvas(@O11y.ChartEngine, width? : Double, height? : Double, theme? : @O11y.ChartTheme, on_click? : (() -> Unit)?, on_pan_start? : ((@UiHostCore.PanGesture) -> Unit)?, on_pan_move? : ((@UiHostCore.PanGesture) -> Unit)?, on_pan_end? : ((@UiHostCore.PanGesture) -> Unit)?, on_zoom? : ((@UiHostCore.ZoomGesture) -> Unit)?, on_pointer_move? : ((Double, Double) -> Unit)?, id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] time_series_chart(@O11y.ChartEngine, width? : Double, height? : Double, theme? : @O11y.ChartTheme, on_click? : (() -> Unit)?, on_pan_start? : ((@UiHostCore.PanGesture) -> Unit)?, on_pan_move? : ((@UiHostCore.PanGesture) -> Unit)?, on_pan_end? : ((@UiHostCore.PanGesture) -> Unit)?, on_zoom? : ((@UiHostCore.ZoomGesture) -> Unit)?, on_pointer_move? : ((Double, Double) -> Unit)?, id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] trace_list(Array[@O11y.TraceSummary], width? : Double, row_height? : Double, selected_trace_id? : String?, on_select? : ((String) -> Msg?)?, max_rows? : Int32, id? : String) -> @Ui.ViewNode[Msg, R]
+
+pub fn[Msg, R] trace_waterfall_chart(@O11y.TraceModel, width? : Double, label_width? : Double, row_height? : Double, first_row? : Int32, row_count? : Int32, selected_id? : String?, right_gutter? : Double, segmented? : Bool, on_toggle? : ((String) -> Msg?)?, on_select? : ((String) -> Msg?)?, id? : String) -> @Ui.ViewNode[Msg, R]
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits
