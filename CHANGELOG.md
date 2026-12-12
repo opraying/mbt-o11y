@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.4] - 2026-12-12
+
+_Milestone m1: pin-update._
+
 ## [0.3.3] - 2026-12-12
 
 _Milestone m0: pin-update._
@@ -60,5 +64,6 @@ _Milestone m0: pin-update, unpublished._
 
 - First release: observability chart engines, the `WebCanvas` facade, and UI shells
   (time series, heatmap, flame graph, trace waterfall).
+
 
 
