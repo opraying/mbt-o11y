@@ -158,3 +158,102 @@ test "log_list and trace_list render rows with selection affordances" {
   assert_true(s2.contains("POST /checkout"))
   assert_true(s2.contains("Error"))
 }
+
+///|
+/// A `ui:custom:canvas` stand-in laid out by the platform: it never gets a
+/// UiHost frame, but its `stats` reply carries the size it is drawn at
+/// (like the browser's CSS box), and it records every `set_batch` size.
+fn define_platform_laid_out_canvas(
+  session : @UiHost.UiHostSession[Int32],
+  host : @HostTesting.MockNativeHost,
+  size : Ref[(Double, Double)],
+  pushed : Array[Int32],
+) -> Unit {
+  session.define_view(
+    "canvas",
+    @UiHostCore.HostCustomViewSpec::make(
+      create=fn() { host.alloc_custom_node("canvas") },
+      run_command=fn(_id, name, arg) {
+        match (name, arg) {
+          ("stats", _) => {
+            let (w, h) = size.val
+            Ok(
+              Str(
+                "{\"backend\":\"platform\",\"width\":\{w},\"height\":\{h},\"scale\":1,\"ops\":0,\"renders\":0}",
+              ),
+            )
+          }
+          ("set_batch", Bytes(bs)) => {
+            pushed.push(bs.length())
+            Ok(Num(1.0))
+          }
+          _ => Err("unknown canvas command: \{name}")
+        }
+      },
+    ),
+  )
+}
+
+///|
+test "sync_o11y_canvas sizes from canvas stats when there is no layout frame" {
+  let host = @HostTesting.MockNativeHost::new()
+  let session = @UiHost.UiHostSession::new(
+    host.host_ops(),
+    use_engine_layout=false,
+  )
+  let size : Ref[(Double, Double)] = { val: (0.0, 0.0), }
+  let pushed : Array[Int32] = []
+  define_platform_laid_out_canvas(session, host, size, pushed)
+  session.begin_batch()
+  let root = session.root_node().id
+  let canvas = session.create_node(Custom("canvas"))
+  session.set_raw_prop(canvas, "testid", Str("o11y-fill"))
+  session.insert_before(root, canvas)
+  session.end_batch()
+  match session.get_node(canvas) {
+    Some(live) => assert_true(live.last_frame is None)
+    None => fail("canvas node missing")
+  }
+  let built : Array[(Double, Double)] = []
+  let build = fn(w : Double, h : Double) -> Bytes {
+    built.push((w, h))
+    b"HDB1"
+  }
+  // Not sized by the platform yet: nothing is built or pushed.
+  @shell.sync_o11y_canvas(session, "o11y-fill", build)
+  assert_eq(built.length(), 0)
+  assert_eq(pushed.length(), 0)
+  // The platform laid it out at 412 x 180: the batch is built at that size.
+  size.val = (412.0, 180.0)
+  assert_eq(@shell.o11y_canvas_size(session, canvas), Some((412.0, 180.0)))
+  @shell.sync_o11y_canvas(session, "o11y-fill", build)
+  assert_eq(built, [(412.0, 180.0)])
+  assert_eq(pushed, [4])
+  // Unknown testid: no-op.
+  @shell.sync_o11y_canvas(session, "missing", build)
+  assert_eq(built.length(), 1)
+  session.dispose()
+}
+
+///|
+test "sync_o11y_canvas prefers the layout frame when the session lays out" {
+  let host = @HostTesting.MockNativeHost::new()
+  let session = @UiHost.UiHostSession::new(host.host_ops())
+  let size : Ref[(Double, Double)] = { val: (999.0, 999.0), }
+  let pushed : Array[Int32] = []
+  define_platform_laid_out_canvas(session, host, size, pushed)
+  session.begin_batch()
+  let root = session.root_node().id
+  let canvas = session.create_node(Custom("canvas"))
+  session.set_class(canvas, "w-[300px] h-[120px]")
+  session.set_raw_prop(canvas, "testid", Str("o11y-framed"))
+  session.insert_before(root, canvas)
+  session.end_batch()
+  let built : Array[(Double, Double)] = []
+  @shell.sync_o11y_canvas(session, "o11y-framed", fn(w, h) {
+    built.push((w, h))
+    b"HDB1"
+  })
+  assert_eq(built, [(300.0, 120.0)])
+  session.dispose()
+}

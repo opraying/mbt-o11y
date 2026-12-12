@@ -22,6 +22,8 @@ pub fn[Msg, R] log_list(Array[@O11y.LogEntry], width? : Double, row_height? : Do
 
 pub fn[Msg, R] log_volume_chart(@O11y.LogStore, Double, Double, width? : Double, height? : Double, bucket_count? : Int32, filter? : @O11y.LogFilter, bg? : @Colors.Color, id? : String) -> @Ui.ViewNode[Msg, R]
 
+pub fn[Node] o11y_canvas_size(@UiHost.UiHostSession[Node], Int32) -> (Double, Double)?
+
 pub fn[Node] sync_o11y_canvas(@UiHost.UiHostSession[Node], String, (Double, Double) -> Bytes) -> Unit
 
 pub fn[Msg, R] time_series_canvas(@O11y.ChartEngine, width? : Double, height? : Double, theme? : @O11y.ChartTheme, on_click? : (() -> Unit)?, on_pan_start? : ((@UiHostCore.PanGesture) -> Unit)?, on_pan_move? : ((@UiHostCore.PanGesture) -> Unit)?, on_pan_end? : ((@UiHostCore.PanGesture) -> Unit)?, on_zoom? : ((@UiHostCore.ZoomGesture) -> Unit)?, on_pointer_move? : ((Double, Double) -> Unit)?, id? : String) -> @Ui.ViewNode[Msg, R]

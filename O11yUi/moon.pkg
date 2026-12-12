@@ -6,6 +6,7 @@ import {
   "opraying/ui/Ui",
   "opraying/ui-host/UiHostCore",
   "opraying/ui-host/UiHost",
+  "opraying/ui-host/UiCanvas",
   "opraying/ui-kit/UiKitReactive",
   "opraying/ui-kit/UiKitChart" @chart,
   "opraying/o11y/O11y" @o11y,
@@ -14,6 +15,9 @@ import {
 
 import {
   "opraying/ui/Ui",
+  "opraying/ui-host/UiHost",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui-host/HostTesting",
   "opraying/o11y/O11y" @o11y,
   "opraying/o11y/O11yUi" @shell,
 } for "test"

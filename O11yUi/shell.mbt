@@ -479,9 +479,32 @@ pub fn[Msg, R] fill_canvas_node(testid : String) -> @Ui.ViewNode[Msg, R] {
 }
 
 ///|
+/// Size the canvas node `id` is drawn at: its laid-out frame, else what the
+/// host reports in the canvas `stats` reply. Hosts that leave layout to the
+/// platform (the browser lays DOM canvases out) never give the node a
+/// frame, but their canvas still knows its size. `None` while the node
+/// has no size anywhere (not laid out yet, panel hidden).
+pub fn[Node] o11y_canvas_size(
+  session : @UiHost.UiHostSession[Node],
+  id : Int32,
+) -> (Double, Double)? {
+  guard session.get_node(id) is Some(live) && !live.disposed else {
+    return None
+  }
+  match live.last_frame {
+    Some(r) if r.w > 0.0 && r.h > 0.0 => return Some((r.w, r.h))
+    _ => ()
+  }
+  match session.run_op("stats", target_id=id) {
+    Ok(Str(json)) => @UiCanvas.canvas_stats_size(json)
+    _ => None
+  }
+}
+
+///|
 /// Rebuild the batch for the canvas node identified by `testid` at its
-/// current laid-out frame size and push it via the `set_batch` op.
-/// No-ops when the node is not mounted or has no frame yet (the common
+/// current size (`o11y_canvas_size`) and push it via the `set_batch` op.
+/// No-ops when the node is not mounted or has no size yet (the common
 /// case when its panel is inactive).
 pub fn[Node] sync_o11y_canvas(
   session : @UiHost.UiHostSession[Node],
@@ -489,11 +512,7 @@ pub fn[Node] sync_o11y_canvas(
   build : (Double, Double) -> Bytes,
 ) -> Unit {
   guard session.find_node_by_testid(testid) is Some(id) else { return }
-  guard session.get_node(id) is Some(live) && !live.disposed else { return }
-  let (w, h) = match live.last_frame {
-    Some(r) if r.w > 0.0 && r.h > 0.0 => (r.w, r.h)
-    _ => return
-  }
+  guard o11y_canvas_size(session, id) is Some((w, h)) else { return }
   ignore(session.run_op("set_batch", target_id=id, arg=Bytes(build(w, h))))
 }
 
