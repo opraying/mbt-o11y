@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.2] - 2026-12-12
+
+_Milestone m0: pin-update, unpublished._
+
 ## 0.3.2
 
 - `sync_o11y_canvas` sizes the batch from the canvas `stats` reply when the node has no layout frame (new `o11y_canvas_size`). Hosts that leave layout to the platform, such as the browser, never give the fill canvas a frame, so the chart stayed blank there. Requires `opraying/ui-host` 0.1.63 (`canvas_stats_size`).
@@ -52,3 +56,4 @@
 
 - First release: observability chart engines, the `WebCanvas` facade, and UI shells
   (time series, heatmap, flame graph, trace waterfall).
+
