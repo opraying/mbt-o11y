@@ -1,0 +1,16 @@
+// Linux entry point for the o11y playground: mounts the same
+// `Playground.playground_app` in a GTK 4 window through the GTK host and
+// drives it with GLib timers.
+import {
+  "moonbitlang/core/env",
+  "opraying/linux/GLib",
+  "opraying/linux/Gtk",
+  "opraying/ui-host/HostGtk",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui-native/UiGtk",
+  "opraying/o11y-playground/Playground" @app,
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
