@@ -1,0 +1,20 @@
+// Windows 11 entry point for the o11y playground: mounts the same
+// `Playground.playground_app` in a WinUI 3 window through the WinUI 3 host.
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/encoding/utf8",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui-native/UiWinUI3",
+  "opraying/win32/Win32Runtime",
+  "opraying/win32/Roapi",
+  "opraying/win32/Microsoft_UI_Xaml",
+  "opraying/o11y-playground/Playground" @app,
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
+
+options(
+  "native-stub": [ "window.c" ],
+)
