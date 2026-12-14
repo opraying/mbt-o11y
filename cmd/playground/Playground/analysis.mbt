@@ -373,7 +373,8 @@ fn analysis_page(m : Playground) -> Node {
     None => [caption("\{a.points.length()} traces")]
   }
   @UiNative.vstack(spacing=14.0, testid="page-analysis", [
-    @UiNative.hstack(spacing=14.0, align=Start, [
+    pair(
+      m,
       item_panel(
         m,
         Services,
@@ -388,8 +389,9 @@ fn analysis_page(m : Playground) -> Node {
         "click a bar to open its slowest trace",
         [],
       ),
-    ]),
-    @UiNative.hstack(spacing=14.0, align=Start, [
+    ),
+    pair(
+      m,
       item_panel(
         m,
         Durations,
@@ -404,6 +406,6 @@ fn analysis_page(m : Playground) -> Node {
         "red: failed · click a dot to open the trace · ← → walk",
         [],
       ),
-    ]),
+    ),
   ])
 }

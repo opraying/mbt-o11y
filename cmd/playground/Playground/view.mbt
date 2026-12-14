@@ -247,6 +247,8 @@ fn metrics_page(m : Playground) -> Node {
     c : @color.Color,
     id : String,
   ) -> Node? {
+    // No room for a sparkline in a half-width card on a phone.
+    guard !m.compact() else { None }
     Some(
       @O11yUi.sparkline(
         values,
@@ -258,7 +260,7 @@ fn metrics_page(m : Playground) -> Node {
       ),
     )
   }
-  let stats = @UiNative.hstack(spacing=14.0, [
+  let cards = [
     stat(
       "Requests",
       @O11y.format_value(s.rate, unit="reqps"),
@@ -295,7 +297,15 @@ fn metrics_page(m : Playground) -> Node {
       "stat-cpu",
       spark=spark(m.recent(m.cpu, 0), t.palette[1 % t.palette.length()], "cpu"),
     ),
-  ])
+  ]
+  let stats = if m.compact() {
+    @UiNative.vstack(spacing=14.0, [
+      @UiNative.hstack(spacing=14.0, [cards[0], cards[1]]),
+      @UiNative.hstack(spacing=14.0, [cards[2], cards[3]]),
+    ])
+  } else {
+    @UiNative.hstack(spacing=14.0, cards)
+  }
   let col = m.half_chart_width() + 26.0
   let latency_body = if m.latency_heatmap {
     m.latency_chart.sync_follow()
@@ -323,7 +333,8 @@ fn metrics_page(m : Playground) -> Node {
   }
   @UiNative.vstack(spacing=14.0, testid="page-metrics", [
     stats,
-    @UiNative.hstack(spacing=14.0, align=Start, [
+    pair(
+      m,
       panel(col, testid="panel-traffic", [
         row([title("Requests"), @UiNative.spacer(), legend(m, Traffic)]),
         chart(m, Traffic),
@@ -359,8 +370,9 @@ fn metrics_page(m : Playground) -> Node {
           ])
         },
       ]),
-    ]),
-    @UiNative.hstack(spacing=14.0, align=Start, [
+    ),
+    pair(
+      m,
       panel(col, testid="panel-cpu", [
         row([title("CPU by host"), @UiNative.spacer(), legend(m, Cpu)]),
         chart(m, Cpu),
@@ -378,8 +390,18 @@ fn metrics_page(m : Playground) -> Node {
         chart(m, Walk),
         caption(cursor_line(m, Walk)),
       ]),
-    ]),
+    ),
   ])
+}
+
+///|
+/// Two panels side by side, or stacked in a compact window.
+fn pair(m : Playground, a : Node, b : Node) -> Node {
+  if m.compact() {
+    @UiNative.vstack(spacing=14.0, [a, b])
+  } else {
+    @UiNative.hstack(spacing=14.0, align=Start, [a, b])
+  }
 }
 
 ///|
@@ -770,7 +792,7 @@ fn header(ctx : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
     right=20.0,
   )
   // Phones: the tabs get their own row under the title and controls.
-  if m.width > 0.0 && m.width < COMPACT_WIDTH {
+  if m.compact() {
     return @UiNative.vstack(
       spacing=10.0,
       padding~,
@@ -799,32 +821,35 @@ fn header(ctx : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
 }
 
 ///|
-/// Window width (points) below which the header stacks its tabs.
-const COMPACT_WIDTH : Double = 760.0
-
-///|
 fn footer(m : Playground) -> Node {
-  @UiNative.hstack(
-    spacing=12.0,
-    padding=@UiHostCore.Insets::xy(20.0, 6.0),
-    testid="footer",
+  let status = caption(
+    "ticks \{m.ticks} · logs " +
+    grouped(m.logs.length()) +
+    " · traces " +
+    grouped(m.log_feed.trace_count()) +
+    " · gestures \{m.gestures}",
+    testid="status",
+    color=Tertiary,
+  )
+  // A phone has room for the status line only.
+  let children = if m.compact() {
+    [status]
+  } else {
     [
-      caption(
-        "ticks \{m.ticks} · logs " +
-        grouped(m.logs.length()) +
-        " · traces " +
-        grouped(m.log_feed.trace_count()) +
-        " · gestures \{m.gestures}",
-        testid="status",
-        color=Tertiary,
-      ),
+      status,
       @UiNative.spacer(),
       caption(
         "opraying/o11y · HDB1 canvas · " +
         (if m.dark { "dark" } else { "light" }),
         color=Tertiary,
       ),
-    ],
+    ]
+  }
+  @UiNative.hstack(
+    spacing=12.0,
+    padding=@UiHostCore.Insets::xy(20.0, 6.0),
+    testid="footer",
+    children,
   )
 }
 

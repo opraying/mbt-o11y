@@ -320,3 +320,42 @@ test "hover tooltip card mounts and unmounts with the pointer" {
   assert_eq(parent_children(), 2)
   root.dispose()
 }
+
+///|
+test "a phone-width window stacks the panels in one column" {
+  let (host, root) = @UiNativeTesting.mount_root(
+    playground_app(now_ms=T0, walk_size=100000, width=411.0, height=914.0),
+    (),
+    viewport_w=411.0,
+    viewport_h=914.0,
+    setup_session=fn(mock, sess) {
+      @UiNativeTesting.register_canvas_view(mock, sess)
+    },
+  )
+  let m = root.model()
+  assert_true(m.compact())
+  assert_eq(m.half_chart_width(), m.full_chart_width())
+  let frame = fn(id : String) {
+    host.frame_of(host.node_by_testid(id).unwrap()).unwrap()
+  }
+  let pairs = [("panel-traffic", "panel-latency"), ("panel-cpu", "panel-walk")]
+  for p in pairs {
+    let (a, b) = p
+    assert_eq(frame(a).x, frame(b).x)
+    assert_true(frame(b).y > frame(a).y)
+    assert_true(frame(a).w <= 411.0 - 40.0)
+  }
+  root.send(SelectTab(Analysis))
+  root.flush()
+  assert_eq(frame("panel-services").x, frame("panel-slowest").x)
+  assert_true(frame("panel-slowest").y > frame("panel-services").y)
+  assert_true(frame("panel-services").w <= 411.0 - 40.0)
+  root.dispose()
+}
+
+///|
+test "a desktop-width window keeps the panels side by side" {
+  let m = Playground::new(now_ms=T0, walk_size=100000)
+  assert_false(m.compact())
+  assert_true(m.half_chart_width() < m.full_chart_width() / 2.0)
+}

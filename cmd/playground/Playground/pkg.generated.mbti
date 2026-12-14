@@ -168,6 +168,7 @@ pub fn Playground::analysis(Self) -> Analysis
 pub fn Playground::chart_height(Self) -> Double
 pub fn Playground::chart_rect(Self, ChartId) -> @UiKitChart.PlotRect
 pub fn Playground::chart_width(Self, ChartId) -> Double
+pub fn Playground::compact(Self) -> Bool
 pub fn Playground::content_width(Self) -> Double
 pub fn Playground::engine(Self, ChartId) -> @O11y.ChartEngine
 pub fn Playground::full_chart_width(Self) -> Double

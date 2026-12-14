@@ -563,11 +563,25 @@ pub fn Playground::selected_log(self : Playground) -> @O11y.LogEntry? {
 /// Layout: content width inside the window padding, and the width of a
 /// chart in a half-width panel.
 pub fn Playground::content_width(self : Playground) -> Double {
-  (self.width - 40.0).max(600.0)
+  (self.width - 40.0).max(if self.compact() { 280.0 } else { 600.0 })
 }
 
 ///|
+/// Window width (points) below which the layout goes to one column: the
+/// header stacks its tabs and panel pairs stack (phones).
+const COMPACT_WIDTH : Double = 760.0
+
+///|
+pub fn Playground::compact(self : Playground) -> Bool {
+  self.width > 0.0 && self.width < COMPACT_WIDTH
+}
+
+///|
+/// A compact window stacks the panel pairs, so a "half" chart is full width.
 pub fn Playground::half_chart_width(self : Playground) -> Double {
+  if self.compact() {
+    return self.full_chart_width()
+  }
   ((self.content_width() - 14.0) / 2.0 - 26.0).floor()
 }
 
