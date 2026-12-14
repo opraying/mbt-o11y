@@ -19,7 +19,8 @@ test "WebCanvas path fill/stroke/dash/text compile to valid HDB1" {
   ctx.bezier_curve_to(40.0, 40.0, 70.0, 140.0, 110.0, 100.0)
   ctx.stroke()
   let solid_len = ctx.builder().len()
-  assert_true(solid_len > 10)
+  // fill + stroke + dashed curve: one path command each.
+  assert_eq(solid_len, 3)
   // Arc + text with center align.
   ctx.set_line_dash([])
   ctx.set_font(size=12.0)
@@ -34,53 +35,44 @@ test "WebCanvas path fill/stroke/dash/text compile to valid HDB1" {
   let bytes = ctx.to_bytes()
   assert_true(@UiCanvas.draw_batch_is_hdb1(bytes))
   let cmds = @UiCanvas.draw_batch_decode(bytes).unwrap()
-  assert_true(cmds.length() > 40)
-  // Filled triangle must contain fill_rect strips; text must appear.
+  assert_true(cmds.length() >= 5)
+  // The triangle is one filled path; text must appear.
   let mut saw_fill_rect = false
   let mut saw_text = false
   let mut text_x = -1000.0
   for c in cmds {
     match c {
-      @UiCanvas.DrawBatchCmd::FillRect(_, _, _, _, _, _, _, _) =>
-        saw_fill_rect = true
-      @UiCanvas.DrawBatchCmd::DrawText(t, x, _, _, _, _, _, _, _) if t ==
+      @UiCanvas.DrawBatchCmd::FillPath(_, _, _) => saw_fill_rect = true
+      @UiCanvas.DrawBatchCmd::DrawText(t, x, _, _, _, align, _, _, _, _) if t ==
         "hello" => {
         saw_text = true
         text_x = x
+        assert_eq(align, Center)
       }
       _ => ()
     }
   }
   assert_true(saw_fill_rect)
   assert_true(saw_text)
-  // Center-aligned: text starts left of the anchor x=100.
-  assert_true(text_x < 100.0 && text_x > 60.0)
+  // Center-aligned: the host anchors the run at x = 100.
+  assert_eq(text_x, 100.0)
 }
 
 ///|
-test "WebCanvas dash segmentation splits a long stroke into on-chunks" {
-  let mk = fn(dash : Array[Double]) -> Int32 {
-    let ctx = @wc.CanvasCtx::new()
-    ctx.set_line_dash(dash)
-    ctx.begin_path()
-    ctx.move_to(0.0, 0.0)
-    ctx.line_to(200.0, 0.0)
-    ctx.stroke()
-    ctx.builder().len()
+test "WebCanvas dashed stroke is one dashed path that lowers to on-chunks" {
+  let ctx = @wc.CanvasCtx::new()
+  ctx.set_line_dash([8.0, 8.0])
+  ctx.begin_path()
+  ctx.move_to(0.0, 0.0)
+  ctx.line_to(200.0, 0.0)
+  ctx.stroke()
+  let cmds = @UiCanvas.draw_batch_decode(ctx.to_bytes()).unwrap()
+  assert_eq(cmds.length(), 1)
+  match cmds[0] {
+    StrokePath(_, s, _) => assert_eq(s.dash, [8.0, 8.0])
+    _ => fail("expected StrokePath")
   }
-  let solid = mk([])
-  let dashed = mk([8.0, 8.0])
-  assert_eq(solid, 1)
   // 200px at 8-on/8-off => 13 on-chunks (200/16 = 12.5).
-  assert_true(dashed >= 12 && dashed <= 14)
-  let bytes_ok = {
-    let ctx = @wc.CanvasCtx::new()
-    ctx.set_line_dash([8.0, 8.0])
-    ctx.begin_path()
-    ctx.move_to(0.0, 0.0)
-    ctx.line_to(200.0, 0.0)
-    ctx.stroke()
-    @UiCanvas.draw_batch_is_hdb1(ctx.to_bytes())
-  }
-  assert_true(bytes_ok)
+  let lowered = @UiCanvas.lower_draw_batch(cmds)
+  assert_true(lowered.length() >= 12 && lowered.length() <= 14)
 }

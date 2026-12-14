@@ -3,15 +3,13 @@
 ///
 /// The web `CanvasRenderingContext2D` vocabulary (state stack, path
 /// construction, dash, text align/baseline, measure) is the user-facing
-/// standard; underneath, everything lowers to the 21-op HDB1 batch that all
-/// six platform drivers replay (Apple CG, Android Canvas, Windows D2D,
-/// Linux Cairo, Web Canvas2D). Lowering rules (MVP, documented):
+/// standard; underneath, everything becomes an HDB1 batch that every
+/// platform host replays. Rules:
 /// - bezier/quadratic/arc curves are subdivided at path-record time;
-/// - `stroke()` emits per-segment lines, applying `set_line_dash` by walking
-///   the flattened polyline (HDB1 has no dash op);
-/// - `fill()` scanline-decomposes polygons into `fill_rect` strips;
-/// - text metrics use an estimate (`measure_text`), since HDB1 carries no
-///   font metrics; align offsets derive from it.
+/// - `fill()` / `stroke()` emit one `FillPath` / `StrokePath` (dash, round
+///   joins), drawn natively by hosts with paths and lowered by the rest;
+/// - text align passes through to `DrawText`, so the host anchors the run
+///   with its own font metrics; `measure_text` is an estimate.
 /// Transforms pass through to the builder immediately; path points are
 /// recorded in user space at record time, so `fill()`/`stroke()` should be
 /// called before changing the transform (Canvas2D-transformed-path corner
@@ -412,184 +410,42 @@ pub fn CanvasCtx::close_path(self : CanvasCtx) -> Unit {
 }
 
 ///|
-fn fill_polygon_scanline(
-  builder : @UiCanvas.DrawBatchBuilder,
-  pts : Array[(Double, Double)],
-  r : Double,
-  g : Double,
-  b : Double,
-  a : Double,
-) -> Unit {
-  let n = pts.length()
-  if n < 3 {
-    return
-  }
-  let mut min_y = pts[0].1
-  let mut max_y = pts[0].1
-  for p in pts {
-    if p.1 < min_y {
-      min_y = p.1
-    }
-    if p.1 > max_y {
-      max_y = p.1
-    }
-  }
-  let y_start = min_y.floor().to_int()
-  let y_end = max_y.ceil().to_int()
-  let mut yi = y_start
-  while yi < y_end {
-    let sy = yi.to_double() + 0.5
-    let hits : Array[Double] = []
-    let mut i = 0
-    while i < n {
-      let pa = pts[i]
-      let pb = pts[(i + 1) % n]
-      let (y0, y1) = (pa.1, pb.1)
-      if (y0 <= sy && y1 > sy) || (y1 <= sy && y0 > sy) {
-        let t = (sy - y0) / (y1 - y0)
-        hits.push(pa.0 + t * (pb.0 - pa.0))
-      }
-      i = i + 1
-    }
-    hits.sort()
-    let mut k = 0
-    while k + 1 < hits.length() {
-      let x0 = hits[k]
-      let x1 = hits[k + 1]
-      if x1 > x0 {
-        builder.fill_rect(x0, yi.to_double(), x1 - x0, 1.0, r, g, b, a~)
-      }
-      k = k + 2
-    }
-    yi = yi + 1
-  }
-}
-
-///|
-/// Fill the recorded path (nonzero scanline fill per subpath).
-pub fn CanvasCtx::fill(self : CanvasCtx) -> Unit {
-  let (r, g, b, a) = rgba_of(self.fill_color, self.alpha)
-  for path in self.paths {
-    fill_polygon_scanline(self.builder, path, r, g, b, a)
-  }
-}
-
-///|
-fn stroke_segment(
-  builder : @UiCanvas.DrawBatchBuilder,
-  x0 : Double,
-  y0 : Double,
-  x1 : Double,
-  y1 : Double,
-  width : Double,
-  r : Double,
-  g : Double,
-  b : Double,
-  a : Double,
-) -> Unit {
-  builder.draw_line(x0, y0, x1, y1, width, r, g, b, a~)
-}
-
-///|
-/// Stroke the recorded path, honoring `set_line_dash` by walking each
-/// subpath's accumulated length.
-pub fn CanvasCtx::stroke(self : CanvasCtx) -> Unit {
-  let (r, g, b, a) = rgba_of(self.stroke_color, self.alpha)
-  let solid = self.dash.length() == 0
+/// The recorded sub-paths as HDB1 path verbs.
+fn CanvasCtx::path_verbs(self : CanvasCtx) -> Array[@UiCanvas.PathVerb] {
+  let verbs : Array[@UiCanvas.PathVerb] = []
   for path in self.paths {
     if path.length() < 2 {
       continue
     }
-    if solid {
-      let mut i = 1
-      while i < path.length() {
-        stroke_segment(
-          self.builder,
-          path[i - 1].0,
-          path[i - 1].1,
-          path[i].0,
-          path[i].1,
-          self.line_width,
-          r,
-          g,
-          b,
-          a,
-        )
-        i = i + 1
-      }
-    } else {
-      // Dash walk: pattern alternates on/off along arc length.
-      let mut pat_len = 0.0
-      for dv in self.dash {
-        pat_len = pat_len + dv.abs()
-      }
-      if pat_len <= 0.0 {
-        continue
-      }
-      let mut acc = self.dash_offset.abs() % pat_len
-      let mut on = true
-      // Skip into the pattern by dash_offset.
-      let mut probe = self.dash_offset.abs()
-      let mut idx = 0
-      while probe >= self.dash[idx % self.dash.length()].abs() &&
-            self.dash.length() > 0 {
-        probe = probe - self.dash[idx % self.dash.length()].abs()
-        idx = idx + 1
-        on = !on
-        if idx > 10000 {
-          break
-        }
-      }
-      acc = probe
-      let mut i = 1
-      while i < path.length() {
-        let (x0, y0) = path[i - 1]
-        let (x1, y1) = path[i]
-        let seg_len = ((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)).sqrt()
-        if seg_len > 0.0 {
-          let mut t = 0.0
-          let mut cur_on = on
-          while t < seg_len {
-            let dlen = self.dash[idx % self.dash.length()].abs()
-            let remain_in_phase = (dlen - acc).min(seg_len - t)
-            if remain_in_phase <= 0.0 {
-              idx = idx + 1
-              acc = 0.0
-              cur_on = !cur_on
-              continue
-            }
-            if cur_on {
-              let fx0 = x0 + (x1 - x0) * (t / seg_len)
-              let fy0 = y0 + (y1 - y0) * (t / seg_len)
-              let fx1 = x0 + (x1 - x0) * ((t + remain_in_phase) / seg_len)
-              let fy1 = y0 + (y1 - y0) * ((t + remain_in_phase) / seg_len)
-              stroke_segment(
-                self.builder,
-                fx0,
-                fy0,
-                fx1,
-                fy1,
-                self.line_width,
-                r,
-                g,
-                b,
-                a,
-              )
-            }
-            t = t + remain_in_phase
-            acc = acc + remain_in_phase
-            if acc >= dlen {
-              acc = 0.0
-              idx = idx + 1
-              cur_on = !cur_on
-            }
-          }
-          on = cur_on
-        }
-        i = i + 1
-      }
+    verbs.push(MoveTo(path[0].0, path[0].1))
+    for i in 1..<path.length() {
+      verbs.push(LineTo(path[i].0, path[i].1))
     }
   }
+  verbs
+}
+
+///|
+/// Fill the recorded path (non-zero winding, sub-paths close implicitly).
+pub fn CanvasCtx::fill(self : CanvasCtx) -> Unit {
+  let (r, g, b, a) = rgba_of(self.fill_color, self.alpha)
+  self.builder.fill_path(self.path_verbs(), Solid(r, g, b, a))
+}
+
+///|
+/// Stroke the recorded path with the current width and `set_line_dash`.
+pub fn CanvasCtx::stroke(self : CanvasCtx) -> Unit {
+  let (r, g, b, a) = rgba_of(self.stroke_color, self.alpha)
+  self.builder.stroke_path(
+    self.path_verbs(),
+    @UiCanvas.StrokeStyle::new(
+      self.line_width,
+      join=Round,
+      dash=self.dash.map(fn(d) { d.abs() }),
+      dash_offset=self.dash_offset,
+    ),
+    Solid(r, g, b, a),
+  )
 }
 
 ///|
@@ -599,11 +455,10 @@ pub fn CanvasCtx::fill_text(
   x : Double,
   y : Double,
 ) -> Unit {
-  let w = self.measure_text(text)
-  let dx = match self.text_align {
-    Start => 0.0
-    Center => -w / 2.0
-    End => -w
+  let align : @UiCanvas.TextAlign = match self.text_align {
+    Start => Left
+    Center => Center
+    End => Right
   }
   let dy = match self.text_baseline {
     Alphabetic => 0.0
@@ -614,7 +469,7 @@ pub fn CanvasCtx::fill_text(
   let (r, g, b, a) = rgba_of(self.fill_color, self.alpha)
   self.builder.draw_text(
     text,
-    x + dx,
+    x,
     y + dy,
     self.font_size,
     r,
@@ -622,6 +477,7 @@ pub fn CanvasCtx::fill_text(
     b,
     a~,
     font_weight=self.font_weight,
+    align~,
   )
 }
 
