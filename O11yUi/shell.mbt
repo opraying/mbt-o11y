@@ -277,8 +277,9 @@ pub fn[Msg, R] tooltip_card(
     @UiHostCore.anim_spring(stiffness=420.0, damping=36.0).encode(),
   )
   .prop_bool("__motion_layout", false)
-  // Fades in; leaves at once (a readout must never outlive the pointer).
+  // Fades in and out; a leaving card stops being addressable at once.
   .prop_str("__presence_enter", @UiHostCore.PresenceEffect::Fade.encode())
+  .prop_str("__presence_exit", @UiHostCore.PresenceEffect::Fade.encode())
   .children(rows)
 }
 

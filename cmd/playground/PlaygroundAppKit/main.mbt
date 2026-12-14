@@ -279,6 +279,21 @@ fn main {
       println("layers beside \{testid}: \{n}")
       n
     }
+    // A step that calls `settle(false, ..)` runs again on the next tick, up to
+    // five times, before failing: for exit animations that need the main
+    // thread after a blocking step.
+    let again = Ref(false)
+    let tries = Ref(0)
+    let settle = fn(ok : Bool, what : String) {
+      if ok {
+        tries.val = 0
+      } else if tries.val < 5 {
+        tries.val = tries.val + 1
+        again.val = true
+      } else {
+        check(false, what)
+      }
+    }
     let steps : Array[(String, () -> Unit)] = [
       (
         "metrics",
@@ -320,7 +335,15 @@ fn main {
           )
           root.flush()
           check(m.traffic_chart.cursor_index() < 0, "leave clears the cursor")
+        },
+      ),
+      (
+        "hover-exit",
+        fn() {
+          // The card faded out (presence exit) and left the window.
           check(layer_count("chart-traffic-plot") == 2, "card view removed")
+          let plot = m.chart_rect(Traffic)
+          let (cx, cy) = (plot.x + plot.w * 0.6, plot.y + plot.h * 0.5)
           check(
             surface.send_mouse_testid("chart-traffic-canvas", Move, cx, cy),
             "move over traffic again",
@@ -418,11 +441,31 @@ fn main {
           )
           // Pointer is over the heatmap: no card is left on the other charts.
           check(m.traffic_chart.cursor_index() < 0, "traffic cursor cleared")
-          check(layer_count("chart-traffic-plot") == 2, "no stale traffic card")
-          check(layer_count("chart-cpu-plot") == 2, "no stale cpu card")
+          // Their cards are fading out (presence exit): no longer addressable,
+          // and gone from the window by the next step.
+          check(
+            surface.node_by_testid("chart-traffic-tooltip") is None,
+            "no traffic card",
+          )
+          check(
+            surface.node_by_testid("chart-cpu-tooltip") is None,
+            "no cpu card",
+          )
           shot("04-metrics-heatmap")
           check(surface.click_testid("reset-zoom"), "click reset-zoom")
           check(m.traffic_chart.following(), "reset follows again")
+        },
+      ),
+      (
+        "heatmap-settle",
+        fn() {
+          // The cards that left on the heatmap step finish fading out once the
+          // main thread is free again (loading the 5M walk blocks it).
+          settle(
+            layer_count("chart-traffic-plot") == 2 &&
+            layer_count("chart-cpu-plot") == 2,
+            "no stale traffic / cpu card",
+          )
         },
       ),
       (
@@ -682,8 +725,11 @@ fn main {
           }
           let (name, step) = steps[next.val]
           println("step " + name)
+          again.val = false
           step()
-          next.val = next.val + 1
+          if !again.val {
+            next.val = next.val + 1
+          }
         },
       ),
     )

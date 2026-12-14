@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- `tooltip_card` fades out as well as in (presence exit); a leaving card stops being addressable by its `testid` at once.
 - Breaking: charts draw with HDB1 paths. Series lines are one round-joined `StrokePath` (monotone cubic when the points are sparse), the area wash is one linear-gradient `FillPath` (`emit_area_wash` loses `bands`), grids, thresholds and annotations are dashed paths, and axis / tooltip labels use `DrawText` alignment. `WebCanvas` `fill` / `stroke` / `fill_text` emit paths and aligned text. Requires `opraying/ui-host` with `FillPath` / `StrokePath` / `TextAlign`.
 - Design tokens: `ChartTheme::from_design(spec, dark~)` derives every chart color (ink, grid, popover surface, categorical palette, semantic series colors) from an `opraying/tailwind` design system, so charts follow the app skin.
 - Motion: `ChartEngine` eases the y-domain and the focus dim along an `opraying/motion` curve (`new(..., motion~)`, `set_motion`, `advance(now_ms)`, `is_animating`, `series_opacity`, `target_y_range`); without a clock both change instantly.
