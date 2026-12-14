@@ -1,0 +1,14 @@
+// Browser entry point for the o11y playground: mounts the same
+// `Playground.playground_app` into `#app` through the DOM host and drives it
+// with interval ticks, animation frames and container-size polling.
+import {
+  "moonbitlang/core/env",
+  "opraying/js/Dom",
+  "opraying/js/JsRuntime",
+  "opraying/ui-native/UiNativeDom",
+  "opraying/o11y-playground/Playground" @app,
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "executable")
