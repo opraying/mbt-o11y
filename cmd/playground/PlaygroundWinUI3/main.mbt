@@ -106,6 +106,10 @@ fn main {
   let args = parse_args()
   let keep : Array[@UiWinUI3.WinUI3Surface] = []
   @Microsoft_UI_Xaml.run_application(fn(app) {
+    match @Microsoft_UI_Xaml.runtime_mode() {
+      Some(m) => println("o11y playground winui3: runtime \{m.label()}")
+      None => ()
+    }
     try {
       let win_raw = @Roapi.ro_activate_instance("Microsoft.UI.Xaml.Window")
       let win = @Microsoft_UI_Xaml.IWindow::query(win_raw)
