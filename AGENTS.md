@@ -1,13 +1,12 @@
 # o11y (`mbt-o11y`)
 
-Observability chart engines and components (`opraying/o11y`, `supported_targets = "native+js"`): time series, heatmap, flame graph, and trace waterfall engines rendered through the standardized HDB1 canvas protocol, plus a `WebCanvas` Canvas2D-style facade. Built on `opraying/ui-kit` primitives, `opraying/tailwind` design tokens and `opraying/motion` curves.
+Observability chart engines and components (`opraying/o11y`, `supported_targets = "native+js"`): time series, heatmap, flame graph, and trace waterfall engines rendered through the standardized HDB1 canvas protocol. Built on `opraying/ui-kit` primitives, `opraying/tailwind` design tokens and `opraying/motion` curves.
 
 ## Layout
 
 | Path | Role |
 | --- | --- |
 | `O11y/` | Pure engines (no ViewNode, zero FFI): columnar time-series store, chart viewport engine, HDB1 plot/overlay renderers, heatmap, flame graph, trace waterfall, log store + volume histogram |
-| `WebCanvas/` | Canvas2D-style standardized facade (state, path, dash, text) compiling to canonical HDB1 batches |
 | `O11yUi/` | ViewNode component shells mounting engines onto `ui:custom:canvas`, with pan/zoom gesture callbacks |
 | `cmd/playground/` | Separate dev-only module `opraying/o11y-playground` (never published, `.moonignore`d): live dashboard over seeded feeds (`Playground`, `native+js`) and its macOS window + `--smoke-test` (`PlaygroundAppKit`). Attach as a workspace member via `--extra-member` |
 | `scripts/` | `ci.sh`, `check-fmt.sh`, `setup-env.sh`, `pack-sdk.sh` |
@@ -15,8 +14,8 @@ Observability chart engines and components (`opraying/o11y`, `supported_targets 
 
 ## Invariants
 
-- **Zero FFI in the engines**: `O11y` and `WebCanvas` are pure MoonBit (`native+js`, no ViewNode, no OS/DOM imports); they must compile with `moon check --deny-warn` and pass tests on both targets.
-- **HDB1 is the wire format**: renderers emit canonical HDB1 batches through `opraying/ui-host/UiCanvas`; `WebCanvas` is the user-facing vocabulary layered on top. Data and overlay batches stay separate so pointer movement never re-renders the data layer (`plot_batch` caches it; `O11yUi` stacks plot canvas, overlay canvas and tooltip card in a `ui:zstack`).
+- **Zero FFI in the engines**: `O11y` is pure MoonBit (`native+js`, no ViewNode, no OS/DOM imports); they must compile with `moon check --deny-warn` and pass tests on both targets.
+- **HDB1 is the wire format**: renderers emit canonical HDB1 batches through `opraying/ui-host/UiCanvas`; the user-facing Canvas 2D API over the same batches is `opraying/ui-host/UiCanvas2D`. Data and overlay batches stay separate so pointer movement never re-renders the data layer (`plot_batch` caches it; `O11yUi` stacks plot canvas, overlay canvas and tooltip card in a `ui:zstack`).
 - **Design system first**: chart colors come from tailwind tokens (`ChartTheme::from_design`) and transitions from `MotionCurve` (`ChartEngine::advance`); strokes, dashes, gradients and text alignment use HDB1 paths and `TextAlign`, never hand-rolled rect / segment approximations.
 - **Dependency boundary**: depend only on the declared modules in `moon.mod` (`colors`, `reactive`, `ui`, `ui-host`, `ui-kit` primitives, `tailwind` tokens, `motion` curves). The `O11yUi` shells mount onto `ui:custom:canvas` and take input as the host's raw `InputEvent` stream (`input_enabled` on the canvas leaf, never on a container); gesture recognition lives in `O11y` (`Interaction`, `ItemHover`) so every chart shares it. Host-specific demo code (window, timers, `ui-native`, `objc2`) lives only in the `cmd/playground` module.
 - **Frame cost follows pixels, not data**: renderers reduce to the plot width before emitting (M4 traces, pixel-column bands, merged heatmap cells, per-pixel overview lanes); expensive layers are memoized by their inputs (`plot_batch`, `BatchMemo`) and hover redraws only a thin layer; long lists render one screenful (`WaterfallView max_rows`). Measure perf-sensitive changes with the playground's `--perf` / `--perf-live` before and after.

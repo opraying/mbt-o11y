@@ -2,12 +2,11 @@
 
 ## Architecture
 
-`opraying/o11y` splits pure data/rendering engines (`O11y`) and a Canvas2D-compatible command encoder (`WebCanvas`) from `Ui`-ready chart shells (`O11yUi`). All rendering targets the canonical HDB1 binary protocol (`opraying/ui-host/UiCanvas`), keeping data layers and interactive cursor/selection overlays separate.
+`opraying/o11y` splits pure data/rendering engines (`O11y`) from `Ui`-ready chart shells (`O11yUi`). All rendering targets the canonical HDB1 binary protocol (`opraying/ui-host/UiCanvas`), keeping data layers and interactive cursor/selection overlays separate.
 
 ## Packages
 
 - `opraying/o11y/O11y` (`native+js`): `TimeSeriesStore`, `ChartEngine`, `HeatmapStore`, `LogStore`, `TraceModel`, `ProfileNode`, `ChartTheme`, `render_plot`, `render_overlay`, `render_merged`, `render_bars`, `render_heatmap`, `render_flame`, `render_waterfall`, `render_log_volume`.
-- `opraying/o11y/WebCanvas` (`native+js`): `CanvasCtx`, `TextAlign`, `TextBaseline`.
 - `opraying/o11y/O11yUi` (`native+js`): `time_series_chart`, `time_series_canvas`, `bar_chart`, `heatmap_chart`, `flame_graph_chart`, `trace_waterfall_chart`, `log_volume_chart`, `log_list`, `trace_list`, `sync_o11y_canvas`, `o11y_canvas_size`.
 
 ## Common Usage Patterns
@@ -27,7 +26,7 @@ let node = @O11yUi.time_series_chart(
 )
 ```
 
-- Use `WebCanvas::CanvasCtx::new()` when writing custom HDB1 drawings with Canvas2D calls (`begin_path`, `move_to`, `line_to`, `stroke`, `fill_text`, `to_bytes`).
+- Use `@UiCanvas2D.Context2D::new()` (`opraying/ui-host/UiCanvas2D`) when writing custom HDB1 drawings with Canvas 2D calls (`begin_path`, `move_to`, `line_to`, `stroke`, `fill_text`, `to_bytes`).
 
 ## Consumer Invariants & Pitfalls
 
