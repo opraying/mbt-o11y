@@ -86,7 +86,7 @@ adb shell am start -n dev.opraying.o11y.playground/mbt.runtime.MbtActivity
 adb logcat -s o11y-playground   # status t=… tab=… ticks=… gestures=… tooltip=…
 ```
 
-Narrow windows (under 760 pt, phones) stack the header's tabs under the title.
+Narrow windows (under 760 pt, phones) go to one column: the header's tabs sit under the title, panel pairs stack, and the stat cards form a 2 x 2 grid.
 
 Flags: `--tab metrics|logs|traces|profiles|analysis`, `--light`, `--paused`,
 `--width W --height H`, `--fps N` (tick rate, default 4).
