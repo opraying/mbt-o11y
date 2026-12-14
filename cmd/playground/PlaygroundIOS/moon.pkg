@@ -1,0 +1,18 @@
+// iOS / iPadOS entry point for the o11y playground: mounts the same
+// `Playground.playground_app` in a UIKit window through the UIKit host,
+// driven by NSTimers; `--smoke-test` renders it headless in a Simulator.
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/ref",
+  "opraying/objc2/Foundation",
+  "opraying/objc2/Objc2Runtime",
+  "opraying/objc2/UIKit",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui-native/UiUIKit",
+  "opraying/ui-native/UiNativeReconciler",
+  "opraying/o11y-playground/Playground" @app,
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")
