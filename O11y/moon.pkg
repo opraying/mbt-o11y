@@ -5,15 +5,22 @@
 import {
   "opraying/colors/Colors" @color,
   "opraying/ui-host/UiCanvas",
+  "opraying/ui-host/UiHostCore",
   "opraying/ui-kit/UiKitChart" @chart,
+  "opraying/tailwind/TailwindTokens" @tokens,
+  "opraying/motion/MotionCurve" @curve,
   "moonbitlang/core/double",
   "moonbitlang/core/math",
 }
 
 import {
   "opraying/ui-host/UiCanvas",
+  "opraying/ui-host/UiHostCore",
   "opraying/ui-kit/UiKitChart" @chart,
   "opraying/o11y/O11y" @o11y,
+  "opraying/colors/Colors" @color,
+  "opraying/tailwind/TailwindTokens" @tokens,
+  "opraying/motion/MotionCurve" @curve,
 } for "test"
 
 supported_targets = "native+js"

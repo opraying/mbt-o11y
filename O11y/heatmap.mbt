@@ -25,6 +25,15 @@ pub struct HeatmapStore {
   priv counts : Map[Int64, Array[Int32]]
   priv exemplars : Map[Int64, Array[Exemplar?]]
   priv mut latest_col : Int64
+  /// Bumped on every observation (render memo key).
+  priv mut ver : Int32
+  priv memo : BatchMemo[
+    (
+      (Int32, Double, Double, Array[Double]),
+      (Double, Double, Double, Double),
+      (@color.Color, Array[@color.Color]),
+    ),
+  ]
 }
 
 ///|
@@ -58,6 +67,8 @@ pub fn HeatmapStore::new(
     counts: Map([]),
     exemplars: Map([]),
     latest_col: -1L,
+    ver: 0,
+    memo: BatchMemo::new(),
   }
 }
 
@@ -132,9 +143,11 @@ fn HeatmapStore::prune(self : HeatmapStore) -> Unit {
   if self.latest_col < 0L {
     return
   }
-  let span = self.latest_col + 1L
-  if span > self.max_columns.to_int64() * 2L {
-    let cutoff = span - self.max_columns.to_int64()
+  // Amortized: let the store grow to twice the retained columns, then cut
+  // back to the newest `max_columns` (a sweep per add cost a full map walk
+  // and an allocation per observation).
+  if self.counts.length() > self.max_columns * 2 {
+    let cutoff = self.latest_col + 1L - self.max_columns.to_int64()
     let drop_cols : Array[Int64] = []
     for (col, _) in self.counts {
       if col < cutoff {
@@ -169,6 +182,7 @@ pub fn HeatmapStore::add(
     }
   }
   arr[b] = arr[b] + 1
+  self.ver = self.ver + 1
   if col > self.latest_col {
     self.latest_col = col
   }
@@ -322,7 +336,9 @@ pub fn render_heatmap(
     bg.a().to_double() / 255.0,
   )
   out.save()
-  out.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  if ba > 0.0 {
+    out.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  }
   out.clip_rect(rect.x, rect.y, rect.w, rect.h)
   let c0 = (view.x0 / store.step_ms).floor().to_int64()
   let c1 = ((view.x1 / store.step_ms).floor().to_int64() + 1L).max(c0 + 1L)
@@ -371,10 +387,17 @@ pub fn render_heatmap(
   let log_max = @math.ln(1.0 + max_count.to_double())
   px = 0
   while px < width_px {
-    let (ca, _) = col_range(px)
+    let (ca, cb) = col_range(px)
+    // Pixels showing the same columns (data coarser than pixels) merge
+    // into one wider cell.
+    let mut run = 1
+    while px + run < width_px && col_range(px + run) == (ca, cb) {
+      run = run + 1
+    }
     if ca < c1 {
       let agg = columns[px]
       let x = rect.x + px.to_double() * cell_w
+      let run_w = (cell_w * run.to_double()).max(1.0)
       let mut bk = 0
       while bk < store.buckets {
         let count = agg[bk]
@@ -383,12 +406,12 @@ pub fn render_heatmap(
           let (r, g, b) = heat_ramp(t)
           // Bucket 0 at the bottom.
           let y = rect.y + rect.h - (bk + 1).to_double() * cell_h
-          out.fill_rect(x, y, cell_w.max(1.0), cell_h.max(1.0), r, g, b, a=1.0)
+          out.fill_rect(x, y, run_w, cell_h.max(1.0), r, g, b, a=1.0)
         }
         bk = bk + 1
       }
     }
-    px = px + 1
+    px = px + run
   }
   // Exemplar diamonds (error=red, otherwise amber), per visible cell.
   let mut ex_px = 0
@@ -534,12 +557,8 @@ pub fn render_heatmap(
     let mut prev : (Double, Double)? = None
     let mut qx = 0
     while qx < width_px {
-      let (a_col, b_col) = col_range(qx)
-      let agg = if a_col < c1 {
-        store.aggregate(a_col, b_col)
-      } else {
-        Array::make(store.buckets, 0)
-      }
+      let (a_col, _) = col_range(qx)
+      let agg = columns[qx]
       let total = agg.fold(fn(acc, v) { acc + v }, init=0)
       if total > 0 && a_col < c1 {
         let target = (p.max(0.0).min(1.0) * total.to_double())
@@ -573,4 +592,99 @@ pub fn render_heatmap(
   }
   out.restore()
   out
+}
+
+///|
+/// `render_heatmap` encoded and memoized: rebuilt only after new
+/// observations or when the window, size or colors change, so pointer
+/// readouts over the heatmap cost nothing here.
+pub fn HeatmapStore::render_bytes(
+  self : HeatmapStore,
+  rect : @chart.PlotRect,
+  view : HeatmapView,
+  bg~ : @color.Color = @color.Color::rgba(r=24, g=24, b=27, a=255),
+  pct_colors~ : Array[@color.Color] = [],
+) -> Bytes {
+  self.memo.get(
+    (
+      (self.ver, view.x0, view.x1, view.percentiles),
+      (rect.x, rect.y, rect.w, rect.h),
+      (bg, pct_colors),
+    ),
+    fn() { render_heatmap(self, rect, view, bg~, pct_colors~).to_bytes() },
+  )
+}
+
+///|
+pub fn HeatmapStore::step_ms(self : HeatmapStore) -> Double {
+  self.step_ms
+}
+
+///|
+pub fn HeatmapStore::buckets(self : HeatmapStore) -> Int32 {
+  self.buckets
+}
+
+///|
+/// Readout of the cell under canvas `(x, y)` (heatmap drawn into `rect`
+/// over `view`): time, latency band, requests, share of the column, and
+/// the exemplar trace when the cell has one.
+pub fn heatmap_tooltip(
+  store : HeatmapStore,
+  rect : @chart.PlotRect,
+  view : HeatmapView,
+  x : Double,
+  y : Double,
+  unit~ : String = "ms",
+) -> TooltipModel? {
+  if x < rect.x || x > rect.x + rect.w || y < rect.y || y > rect.y + rect.h {
+    return None
+  }
+  let t = view.x0 + (x - rect.x) / rect.w.max(1.0) * (view.x1 - view.x0)
+  let col = (t / store.step_ms).floor().to_int64()
+  let cell_h = rect.h / store.buckets.to_double()
+  let b = ((rect.y + rect.h - y) / cell_h)
+    .floor()
+    .to_int()
+    .max(0)
+    .min(store.buckets - 1)
+  let lo = store.value_at_fraction(b.to_double() / store.buckets.to_double())
+  let hi = store.value_at_fraction(
+    (b + 1).to_double() / store.buckets.to_double(),
+  )
+  let count = store.bucket_count(col, b)
+  let total = store.column_total(col)
+  let share = if total > 0 {
+    (count.to_double() / total.to_double() * 1000.0).round() / 10.0
+  } else {
+    0.0
+  }
+  let rows = [
+    TooltipRow::detail(
+      "latency",
+      format_value(lo, unit~) + " – " + format_value(hi, unit~),
+    ),
+    TooltipRow::detail("requests", count.to_string()),
+    TooltipRow::detail("of column", share.to_string() + "%"),
+  ]
+  match store.exemplar_at(col, b) {
+    Some(ex) =>
+      rows.push(
+        TooltipRow::detail(
+          if ex.is_error {
+            "trace (error)"
+          } else {
+            "trace"
+          },
+          truncate_label(ex.id, 12),
+        ),
+      )
+    None => ()
+  }
+  Some({
+    x,
+    y: Some(y),
+    header: format_time_clock(col.to_double() * store.step_ms),
+    rows,
+  })
 }

@@ -24,7 +24,8 @@ fn pyr_block_size(level : Int32) -> Int32 {
 
 ///|
 fn is_finite_num(v : Double) -> Bool {
-  !v.is_nan() && !v.is_inf()
+  // NaN - NaN and inf - inf are NaN; every finite value gives 0.
+  v - v == 0.0
 }
 
 ///|
@@ -54,6 +55,12 @@ pub struct TimeSeriesStore {
   priv mut levels : Int32
   priv max_points : Int32
   priv mut ver : Int32
+  /// Bumped when samples are replaced rather than appended (set_data, clear).
+  priv mut gen : Int32
+  /// Physical index of the oldest live sample: `max_points` trims advance
+  /// it, and the dropped prefix is compacted away in batches, so appending
+  /// at the cap stays O(levels) instead of copying every column.
+  priv mut head : Int32
 }
 
 ///|
@@ -82,6 +89,8 @@ pub fn TimeSeriesStore::new(
       max_points
     },
     ver: 0,
+    gen: 0,
+    head: 0,
   }
 }
 
@@ -92,7 +101,7 @@ pub fn TimeSeriesStore::series_count(self : TimeSeriesStore) -> Int32 {
 
 ///|
 pub fn TimeSeriesStore::length(self : TimeSeriesStore) -> Int32 {
-  self.xs.length()
+  self.xs.length() - self.head
 }
 
 ///|
@@ -102,7 +111,7 @@ pub fn TimeSeriesStore::version(self : TimeSeriesStore) -> Int32 {
 
 ///|
 pub fn TimeSeriesStore::x(self : TimeSeriesStore, i : Int32) -> Double {
-  self.xs[i]
+  self.xs[self.head + i]
 }
 
 ///|
@@ -111,7 +120,7 @@ pub fn TimeSeriesStore::y(
   s : Int32,
   i : Int32,
 ) -> Double {
-  self.ys[s][i]
+  self.ys[s][self.head + i]
 }
 
 ///|
@@ -302,18 +311,22 @@ fn TimeSeriesStore::store_trim(self : TimeSeriesStore) -> Unit {
     return
   }
   let n = self.xs.length()
-  if n <= self.max_points {
+  if n - self.head <= self.max_points {
     return
   }
-  // Batched drop of the oldest samples, then rebuild (MVP simplification;
-  // amortized by the batch).
-  let drop = n - self.max_points
-  self.xs = copy_range(self.xs, drop, n)
+  // Drop logically; compact (copy + rebuild) once the dead prefix is a
+  // quarter of the window, so the copy is amortized over many appends.
+  self.head = n - self.max_points
+  if self.head < self.max_points / 4 + 1024 {
+    return
+  }
+  self.xs = copy_range(self.xs, self.head, n)
   let mut s = 0
   while s < self.ys.length() {
-    self.ys[s] = copy_range(self.ys[s], drop, n)
+    self.ys[s] = copy_range(self.ys[s], self.head, n)
     s = s + 1
   }
+  self.head = 0
   self.store_rebuild_pyramid()
 }
 
@@ -353,8 +366,10 @@ pub fn TimeSeriesStore::set_data(
     self.ys[s] = col
     s = s + 1
   }
+  self.head = 0
   self.store_rebuild_pyramid()
   self.ver = self.ver + 1
+  self.gen = self.gen + 1
 }
 
 ///|
@@ -413,6 +428,7 @@ pub fn TimeSeriesStore::append_batch(
 ///|
 pub fn TimeSeriesStore::clear(self : TimeSeriesStore) -> Unit {
   self.xs = []
+  self.head = 0
   let mut s = 0
   while s < self.ys.length() {
     self.ys[s] = []
@@ -420,6 +436,30 @@ pub fn TimeSeriesStore::clear(self : TimeSeriesStore) -> Unit {
   }
   self.store_rebuild_pyramid()
   self.ver = self.ver + 1
+  self.gen = self.gen + 1
+}
+
+///|
+/// What a view of `[x0, x1]` draws from: the samples inside it plus one
+/// neighbour on each side (the trace runs to the plot edges). Changes when
+/// any of those change, not when samples land beyond the neighbours, so a
+/// chart scrolled into history keeps its cached plot while live data
+/// streams in.
+pub fn TimeSeriesStore::window_sig(
+  self : TimeSeriesStore,
+  x0 : Double,
+  x1 : Double,
+) -> (Int32, Int32, Double, Double) {
+  let n = self.xs.length()
+  if n - self.head == 0 {
+    return (self.gen, 0, 0.0, 0.0)
+  }
+  let i0 = (self.lb_phys(x0) - 1).max(self.head)
+  let i1 = (self.ub_phys(x1) + 1).min(n)
+  if i1 <= i0 {
+    return (self.gen, 0, 0.0, 0.0)
+  }
+  (self.gen, i1 - i0, self.xs[i0], self.xs[i1 - 1])
 }
 
 ///|
@@ -428,7 +468,12 @@ pub fn TimeSeriesStore::lower_bound(
   self : TimeSeriesStore,
   t : Double,
 ) -> Int32 {
-  let mut lo = 0
+  self.lb_phys(t) - self.head
+}
+
+///|
+fn TimeSeriesStore::lb_phys(self : TimeSeriesStore, t : Double) -> Int32 {
+  let mut lo = self.head
   let mut hi = self.xs.length()
   while lo < hi {
     let mid = (lo + hi) / 2
@@ -447,7 +492,12 @@ pub fn TimeSeriesStore::upper_bound(
   self : TimeSeriesStore,
   t : Double,
 ) -> Int32 {
-  let mut lo = 0
+  self.ub_phys(t) - self.head
+}
+
+///|
+fn TimeSeriesStore::ub_phys(self : TimeSeriesStore, t : Double) -> Int32 {
+  let mut lo = self.head
   let mut hi = self.xs.length()
   while lo < hi {
     let mid = (lo + hi) / 2
@@ -464,21 +514,20 @@ pub fn TimeSeriesStore::upper_bound(
 /// Index of the sample nearest `t`, or -1 when empty.
 pub fn TimeSeriesStore::nearest(self : TimeSeriesStore, t : Double) -> Int32 {
   let n = self.xs.length()
-  if n == 0 {
+  if n - self.head == 0 {
     return -1
   }
-  let i = self.lower_bound(t)
-  if i <= 0 {
-    return 0
-  }
-  if i >= n {
-    return n - 1
-  }
-  if t - self.xs[i - 1] <= self.xs[i] - t {
+  let i = self.lb_phys(t)
+  let p = if i <= self.head {
+    self.head
+  } else if i >= n {
+    n - 1
+  } else if t - self.xs[i - 1] <= self.xs[i] - t {
     i - 1
   } else {
     i
   }
+  p - self.head
 }
 
 ///|
@@ -487,81 +536,95 @@ pub fn TimeSeriesStore::nearest(self : TimeSeriesStore, t : Double) -> Int32 {
 pub fn TimeSeriesStore::range_minmax(
   self : TimeSeriesStore,
   s : Int32,
+  a : Int32,
+  b : Int32,
+) -> (Double, Double, Int32, Int32) {
+  let (mn, mx, mni, mxi) = self.minmax_phys(s, a + self.head, b + self.head)
+  (
+    mn,
+    mx,
+    if mni >= 0 {
+      mni - self.head
+    } else {
+      -1
+    },
+    if mxi >= 0 {
+      mxi - self.head
+    } else {
+      -1
+    },
+  )
+}
+
+///|
+/// `range_minmax` over physical indices (argmin / argmax physical too).
+fn TimeSeriesStore::minmax_phys(
+  self : TimeSeriesStore,
+  s : Int32,
   a_in : Int32,
   b_in : Int32,
 ) -> (Double, Double, Int32, Int32) {
   let n = self.xs.length()
-  let a = a_in.max(0)
+  let a = a_in.max(self.head)
   let b = b_in.min(n).max(a)
   let mut mn = @double.infinity
   let mut mx = @double.neg_infinity
   let mut mni = -1
   let mut mxi = -1
-  if a >= b {
+  if a >= b || s < 0 || s >= self.ys.length() {
     return (mn, mx, mni, mxi)
   }
-  // Pick the deepest level whose block fits the range; combine aligned
-  // pyramid blocks in the middle and scan the two edges raw.
-  let mut lv = self.levels - 1
-  while lv > 0 && pyr_block_size(lv) > b - a {
-    lv = lv - 1
-  }
-  let use_pyr = self.levels > 0 && b - a > 64 && pyr_block_size(lv) <= b - a
-  // Mid section is covered by pyramid blocks only; edges [a, mid_lo) and
-  // [mid_hi, b) are scanned raw. Default empty mid => full raw scan.
-  let mut mid_lo = a
-  let mut mid_hi = a
-  if use_pyr {
-    let bs = pyr_block_size(lv)
-    mid_lo = (a + bs - 1) / bs * bs
-    mid_hi = b / bs * bs
-    if mid_lo < mid_hi {
-      let mut blk = mid_lo / bs
-      let blk_end = mid_hi / bs
-      while blk < blk_end {
-        let pmn = self.mins[s][lv][blk]
-        let pmx = self.maxs[s][lv][blk]
-        if is_finite_num(pmn) && pmn < mn {
+  let col = self.ys[s]
+  let levels = if s < self.mins.length() { self.levels } else { 0 }
+  // Greedy cover: at each position take the largest aligned pyramid block
+  // that still fits in the range, else one raw sample. At most 7 raw
+  // samples and 7 blocks per level on each side, so the cost is
+  // O(8 * levels) whatever the range length.
+  let mut i = a
+  while i < b {
+    let mut lv = -1
+    if levels > 0 && (i & (PYR_FAN - 1)) == 0 {
+      let mut l = 0
+      while l < levels {
+        let bs = pyr_block_size(l)
+        if (i & (bs - 1)) != 0 || i + bs > b {
+          break
+        }
+        lv = l
+        l = l + 1
+      }
+    }
+    if lv < 0 {
+      let v = col[i]
+      if v - v == 0.0 {
+        if v < mn {
+          mn = v
+          mni = i
+        }
+        if v > mx {
+          mx = v
+          mxi = i
+        }
+      }
+      i = i + 1
+    } else {
+      let bs = pyr_block_size(lv)
+      let blk = i >> (PYR_FAN_BITS * (lv + 1))
+      let lmins = self.mins[s][lv]
+      if blk < lmins.length() {
+        let pmn = lmins[blk]
+        if pmn - pmn == 0.0 && pmn < mn {
           mn = pmn
           mni = self.mini[s][lv][blk]
         }
-        if is_finite_num(pmx) && pmx > mx {
+        let pmx = self.maxs[s][lv][blk]
+        if pmx - pmx == 0.0 && pmx > mx {
           mx = pmx
           mxi = self.maxi[s][lv][blk]
         }
-        blk = blk + 1
       }
+      i = i + bs
     }
-  }
-  let mut i = a
-  while i < mid_lo {
-    let v = self.ys[s][i]
-    if is_finite_num(v) {
-      if v < mn {
-        mn = v
-        mni = i
-      }
-      if v > mx {
-        mx = v
-        mxi = i
-      }
-    }
-    i = i + 1
-  }
-  i = mid_hi
-  while i < b {
-    let v = self.ys[s][i]
-    if is_finite_num(v) {
-      if v < mn {
-        mn = v
-        mni = i
-      }
-      if v > mx {
-        mx = v
-        mxi = i
-      }
-    }
-    i = i + 1
   }
   (mn, mx, mni, mxi)
 }
@@ -576,14 +639,14 @@ pub fn TimeSeriesStore::extent_range(
   x1 : Double,
 ) -> (Double, Double) {
   let n = self.xs.length()
-  if n == 0 || s < 0 || s >= self.ys.length() {
+  if n - self.head == 0 || s < 0 || s >= self.ys.length() {
     return (0.0, 1.0)
   }
-  let mut i0 = self.lower_bound(x0)
-  let mut i1 = self.upper_bound(x1)
-  if i0 == i1 && n > 0 {
+  let mut i0 = self.lb_phys(x0)
+  let mut i1 = self.ub_phys(x1)
+  if i0 == i1 {
     // Viewport sits between samples: include nearest neighbours.
-    if i0 > 0 {
+    if i0 > self.head {
       i0 = i0 - 1
     }
     if i1 < n {
@@ -593,7 +656,7 @@ pub fn TimeSeriesStore::extent_range(
       i1 = i1 + 1
     }
   }
-  let (mn, mx, _, _) = self.range_minmax(s, i0, i1)
+  let (mn, mx, _, _) = self.minmax_phys(s, i0, i1)
   if !is_finite_num(mn) {
     (0.0, 1.0)
   } else {
@@ -621,7 +684,7 @@ pub fn TimeSeriesStore::trace(
   let out_x : Array[Double] = []
   let out_y : Array[Double] = []
   let n = self.xs.length()
-  if n == 0 || s < 0 || s >= self.ys.length() || width_px <= 0 {
+  if n - self.head == 0 || s < 0 || s >= self.ys.length() || width_px <= 0 {
     return (out_x, out_y)
   }
   let span_x = x1 - x0
@@ -630,23 +693,25 @@ pub fn TimeSeriesStore::trace(
     return (out_x, out_y)
   }
   let nan = 0.0 / 0.0
-  let fx_of = fn(i : Int32) -> Double { (self.xs[i] - x0) / span_x }
+  let col = self.ys[s]
+  let xs = self.xs
+  let fx_of = fn(i : Int32) -> Double { (xs[i] - x0) / span_x }
   let fy_of = fn(v : Double) -> Double { (v - y0) / span_y }
-  let mut i0 = self.lower_bound(x0)
-  if i0 > 0 {
+  let mut i0 = self.lb_phys(x0)
+  if i0 > self.head {
     i0 = i0 - 1
   }
-  let mut i1 = self.upper_bound(x1)
+  let mut i1 = self.ub_phys(x1)
   if i1 < n {
     i1 = i1 + 1
   }
-  i0 = i0.max(0)
+  i0 = i0.max(self.head)
   i1 = i1.min(n)
   if i0 >= i1 {
     return (out_x, out_y)
   }
   let emit_idx = fn(idx : Int32) -> Unit {
-    let v = self.ys[s][idx]
+    let v = col[idx]
     if is_finite_num(v) {
       out_x.push(fx_of(idx))
       out_y.push(fy_of(v))
@@ -656,7 +721,7 @@ pub fn TimeSeriesStore::trace(
     // Sparse: pass through (NaN preserved as gap separators).
     let mut i = i0
     while i < i1 {
-      let v = self.ys[s][i]
+      let v = col[i]
       if is_finite_num(v) {
         out_x.push(fx_of(i))
         out_y.push(fy_of(v))
@@ -674,10 +739,24 @@ pub fn TimeSeriesStore::trace(
   let mut last_emitted_idx = -1
   let mut c = 0
   let mut prev_was_gap = false
+  let cand : FixedArray[Int32] = FixedArray::make(4, 0)
   while c < width_px {
     let col_x0 = x0 + span_x * c.to_double() / width_px.to_double()
     let col_x1 = x0 + span_x * (c + 1).to_double() / width_px.to_double()
-    let mut hi = self.lower_bound(col_x1)
+    // Columns advance monotonically: search only [lo, i1).
+    let mut hi = {
+      let mut l = lo
+      let mut h = i1
+      while l < h {
+        let mid = (l + h) / 2
+        if xs[mid] < col_x1 {
+          l = mid + 1
+        } else {
+          h = mid
+        }
+      }
+      l
+    }
     if hi < i1 {
       hi = hi.min(i1)
     }
@@ -687,7 +766,7 @@ pub fn TimeSeriesStore::trace(
     // Include the sample straddling the left edge for continuity.
     let seg_lo = if c == 0 { lo } else { (lo - 1).max(i0) }
     if hi > seg_lo {
-      let (_, _, mni, mxi) = self.range_minmax(s, seg_lo, hi)
+      let (_, _, mni, mxi) = self.minmax_phys(s, seg_lo, hi)
       if mni < 0 {
         if !span_gaps && !prev_was_gap && out_x.length() > 0 {
           out_x.push((col_x0 - x0) / span_x)
@@ -697,10 +776,13 @@ pub fn TimeSeriesStore::trace(
       } else {
         prev_was_gap = false
         // Temporal order: first, min, max, last (dedup by index).
-        let cand : Array[Int32] = [seg_lo, mni, mxi, hi - 1]
+        cand[0] = seg_lo
+        cand[1] = mni
+        cand[2] = mxi
+        cand[3] = hi - 1
         // Tiny insertion sort over at most 4 entries.
         let mut a = 1
-        while a < cand.length() {
+        while a < 4 {
           let mut b = a
           while b > 0 && cand[b - 1] > cand[b] {
             let tmp = cand[b - 1]
@@ -711,12 +793,12 @@ pub fn TimeSeriesStore::trace(
           a = a + 1
         }
         let mut k = 0
-        while k < cand.length() {
+        while k < 4 {
           let idx = cand[k]
           if idx >= seg_lo &&
             idx < hi &&
             idx != last_emitted_idx &&
-            is_finite_num(self.ys[s][idx]) {
+            is_finite_num(col[idx]) {
             emit_idx(idx)
             last_emitted_idx = idx
           }

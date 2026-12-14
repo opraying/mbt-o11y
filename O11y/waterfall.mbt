@@ -238,6 +238,24 @@ pub fn TraceModel::from_spans(
 }
 
 ///|
+pub fn TraceModel::row(self : TraceModel, i : Int32) -> WaterfallRow? {
+  self.rows.get(i)
+}
+
+///|
+/// Row index of span `span_id` (`None` when absent or folded away).
+pub fn TraceModel::row_index(self : TraceModel, span_id : String) -> Int32? {
+  for i, r in self.rows {
+    if r.span_id == span_id {
+      return Some(i)
+    }
+  }
+  None
+}
+
+///|
+/// A copy of the rows (prefer `row` / `row_index` / `row_count` on long
+/// traces).
 pub fn TraceModel::rows(self : TraceModel) -> Array[WaterfallRow] {
   let out : Array[WaterfallRow] = []
   for r in self.rows {
@@ -300,8 +318,11 @@ pub fn render_waterfall(
   fade_non_critical~ : Bool = true,
   minimap_height~ : Double = 18.0,
   right_gutter~ : Double = 0.0,
-  segmented~ : Bool = true,
+  segmented~ : Bool = false,
   palette~ : Array[@color.Color] = [],
+  view~ : (Double, Double)? = None,
+  hover_row~ : Int32? = None,
+  axis_height~ : Double = 0.0,
   bg~ : @color.Color = @color.Color::rgba(r=24, g=24, b=27, a=255),
   label_color~ : @color.Color = @color.Color::rgba(r=228, g=228, b=231, a=255),
   error_color~ : @color.Color = @color.Color::rgba(r=248, g=113, b=113, a=255),
@@ -313,7 +334,11 @@ pub fn render_waterfall(
     bg.b().to_double() / 255.0,
     bg.a().to_double() / 255.0,
   )
-  out.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  // A transparent background (the card shows through) costs a full-canvas
+  // blend on raster hosts for nothing.
+  if ba > 0.0 {
+    out.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  }
   out.save()
   out.clip_rect(rect.x, rect.y, rect.w, rect.h)
   let pal = if palette.length() == 0 { flame_palette() } else { palette }
@@ -329,15 +354,59 @@ pub fn render_waterfall(
     error_color.b().to_double() / 255.0,
     error_color.a().to_double() / 255.0,
   )
-  let (t0, t1) = model.extent()
-  let span = (t1 - t0).max(1.0)
+  let (trace_t0, _) = model.extent()
+  let (t0, t1) = match view {
+    Some(v) => v
+    None => model.extent()
+  }
+  let span = (t1 - t0).max(1.0e-6)
   let bar_x0 = rect.x + label_width
   let bar_w_total = (rect.w - label_width - right_gutter).max(1.0)
   let rows = model.rows
   let start = first_row.max(0).min(rows.length())
   let end = (start + row_count.max(0)).min(rows.length())
   let bars_top = rect.y +
-    (if minimap_height > 0.0 { minimap_height + 4.0 } else { 0.0 })
+    (if minimap_height > 0.0 { minimap_height + 4.0 } else { 0.0 }) +
+    axis_height
+  let bar_x1 = bar_x0 + bar_w_total
+  if axis_height > 0.0 {
+    // Time axis of the shown window, offsets from the trace start; light
+    // guides run down through the rows.
+    let scale = @chart.LinearScale::new(t0 - trace_t0, t1 - trace_t0)
+    let ticks = scale.ticks((bar_w_total / 90.0).floor().to_int().max(2))
+    let rows_bottom = bars_top +
+      (first_row.max(0) + row_count.max(0)).min(model.rows.length()).to_double() *
+      row_height -
+      first_row.max(0).to_double() * row_height
+    for tk in ticks {
+      let tx = bar_x0 + (tk.value + trace_t0 - t0) / span * bar_w_total
+      if tx < bar_x0 - 0.5 || tx > bar_x1 + 0.5 {
+        continue
+      }
+      out.draw_line(
+        tx.round() + 0.5,
+        bars_top - 2.0,
+        tx.round() + 0.5,
+        rows_bottom,
+        1.0,
+        lr,
+        lg,
+        lb,
+        a=la * 0.08,
+      )
+      out.draw_text(
+        format_value(tk.value, unit="ms"),
+        tx,
+        bars_top - 6.0,
+        10.0,
+        lr,
+        lg,
+        lb,
+        a=la * 0.6,
+        align=Center,
+      )
+    }
+  }
   if minimap_height > 0.0 && rows.length() > 0 {
     // Minimap: every span compressed into the strip; outline = visible rows.
     out.fill_rect(rect.x, rect.y, rect.w, minimap_height, 1.0, 1.0, 1.0, a=0.05)
@@ -378,6 +447,8 @@ pub fn render_waterfall(
     }
     if selected {
       out.fill_rect(rect.x, y, rect.w, row_height, 1.0, 1.0, 1.0, a=0.08)
+    } else if hover_row == Some(i) {
+      out.fill_rect(rect.x, y, rect.w, row_height, 1.0, 1.0, 1.0, a=0.045)
     }
     let indent = row.depth.to_double() * 12.0
     // Tree guides: continuing vertical lines for ancestors with siblings.
@@ -439,8 +510,12 @@ pub fn render_waterfall(
         a=la,
       )
     }
-    let bx = bar_x0 + (row.start_ms - t0) / span * bar_w_total
-    let bw = (row.duration_ms / span * bar_w_total).max(1.0)
+    // Bars are clipped to the shown window.
+    let raw_x = bar_x0 + (row.start_ms - t0) / span * bar_w_total
+    let raw_w = (row.duration_ms / span * bar_w_total).max(1.0)
+    let bx = raw_x.max(bar_x0)
+    let bw = (raw_x + raw_w).min(bar_x1) - bx
+    let visible = bw > 0.0
     let col = pal[hash_str(row.service) % pal.length()]
     let alpha = col.a().to_double() /
       255.0 *
@@ -452,7 +527,9 @@ pub fn render_waterfall(
       col.g().to_double() / 255.0,
       col.b().to_double() / 255.0,
     )
-    if segmented && bw >= 10.0 {
+    if !visible {
+      ()
+    } else if segmented && bw >= 10.0 {
       // Faint track + segment blocks (gaps read as waiting/self time).
       out.fill_rect(bx, by, bw, bh, 1.0, 1.0, 1.0, a=0.07)
       let mut sx = bx
@@ -462,7 +539,18 @@ pub fn render_waterfall(
         sx = sx + 5.0
       }
     } else {
-      out.fill_rect(bx, by, bw, bh, fr, fg, fb, a=alpha)
+      out.fill_round_rect(
+        bx,
+        by,
+        bw,
+        bh,
+        (bh / 2.0).min(bw / 2.0).min(2.0),
+        (bh / 2.0).min(bw / 2.0).min(2.0),
+        fr,
+        fg,
+        fb,
+        a=alpha,
+      )
     }
     if right_gutter > 0.0 {
       let dur_text = format_value(row.duration_ms, unit="ms")
@@ -482,7 +570,7 @@ pub fn render_waterfall(
         a=da2,
       )
     }
-    if row.is_error && bw >= 2.0 {
+    if visible && row.is_error && bw >= 2.0 && raw_x + raw_w <= bar_x1 {
       // Red edge at the bar's right end.
       out.draw_line(
         bx + bw - 1.0,
@@ -498,6 +586,9 @@ pub fn render_waterfall(
     }
     for ev in row.events {
       let ex = bar_x0 + (row.start_ms + ev.offset_ms - t0) / span * bar_w_total
+      if ex < bar_x0 || ex > bar_x1 {
+        continue
+      }
       let ey = y + row_height * 0.5
       let s = 3.0
       let (dr, dg, db, da) = if ev.is_error {

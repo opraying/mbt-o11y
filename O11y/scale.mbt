@@ -158,3 +158,31 @@ pub fn format_time_clock(ms : Double) -> String {
   let ss = (secs % 60L).to_int()
   "\{pad2(hh)}:\{pad2(mm)}:\{pad2(ss)}"
 }
+
+///|
+/// Format epoch-ms as a short UTC calendar date: `"Dec 03"`.
+pub fn format_date_short(ms : Double) -> String {
+  let days = (ms / 86400000.0).floor().to_int64()
+  let (_, month, day) = civil_from_days(days)
+  let names = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+    "Dec",
+  ]
+  names[month - 1] + " " + pad2(day)
+}
+
+///|
+/// Proleptic Gregorian (year, month 1-12, day 1-31) of a day count since
+/// 1970-01-01.
+fn civil_from_days(days : Int64) -> (Int32, Int32, Int32) {
+  let z = days + 719468L
+  let era = (if z >= 0L { z } else { z - 146096L }) / 146097L
+  let doe = z - era * 146097L
+  let yoe = (doe - doe / 1460L + doe / 36524L - doe / 146096L) / 365L
+  let doy = doe - (365L * yoe + yoe / 4L - yoe / 100L)
+  let mp = (5L * doy + 2L) / 153L
+  let d = doy - (153L * mp + 2L) / 5L + 1L
+  let m = if mp < 10L { mp + 3L } else { mp - 9L }
+  let y = yoe + era * 400L + (if m <= 2L { 1L } else { 0L })
+  (y.to_int(), m.to_int(), d.to_int())
+}

@@ -442,31 +442,27 @@ pub fn render_flame(
     let matched = highlight.is_empty() || f.name.contains(highlight)
     let col = pal[hash_name(f.module_name) % pal.length()]
     let alpha = col.a().to_double() / 255.0 * (if matched { 1.0 } else { 0.22 })
-    out.fill_rect(
+    // 1 px gutter between neighbours; rounded once there is room.
+    let fw = if f.w > 3.0 { f.w - 1.0 } else { f.w.max(1.0) }
+    let radius = if fw > 6.0 { 2.0 } else { 0.0 }
+    out.fill_round_rect(
       rect.x + f.x,
       rect.y + f.y,
-      f.w.max(1.0),
+      fw,
       f.h,
+      radius,
+      radius,
       col.r().to_double() / 255.0,
       col.g().to_double() / 255.0,
       col.b().to_double() / 255.0,
       a=alpha,
     )
-    out.stroke_rect(
-      rect.x + f.x,
-      rect.y + f.y,
-      f.w.max(1.0),
-      f.h,
-      0.5,
-      0.0,
-      0.0,
-      0.0,
-      a=0.18,
-    )
-    // Label only when it roughly fits (0.55 * 11px per char estimate).
-    if f.w > f.name.length().to_double() * 6.0 + 4.0 {
+    // Label when at least a few characters fit (6px per char at 11px),
+    // truncated with an ellipsis when the whole name does not.
+    let label = flame_label(f.name, f.w)
+    if !label.is_empty() {
       out.draw_text(
-        f.name,
+        label,
         rect.x + f.x + 2.0,
         rect.y + f.y + f.h - 3.0,
         11.0,
@@ -494,4 +490,19 @@ pub fn flame_palette() -> Array[@color.Color] {
     @color.Color::from_rgb_hex(0x2A9D8FU),
     @color.Color::from_rgb_hex(0x8ECAE6U),
   ]
+}
+
+///|
+/// The part of `name` that fits a frame `width` px wide at 11px text:
+/// the whole name, a prefix ending in "…", or "" when under 4 chars fit.
+pub fn flame_label(name : String, width : Double) -> String {
+  let fit = ((width - 4.0) / 6.0).floor().to_int()
+  let chars = name.to_array()
+  if fit >= chars.length() {
+    name
+  } else if fit < 4 {
+    ""
+  } else {
+    String::from_array(chars[0:fit - 1]) + "…"
+  }
 }

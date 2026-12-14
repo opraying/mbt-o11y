@@ -191,9 +191,14 @@ test "engine follow, zoom, pan, reset, back, cursor, toggle, y_range" {
   // Pan forward by half a span.
   eng.reset()
   assert_true(eng.following())
-  eng.pan_by(0.5)
+  eng.pan_by(-0.5)
   let (px0, _) = eng.viewport()
-  assert_eq(px0, 969000.0)
+  assert_eq(px0, 909000.0)
+  assert_false(eng.following())
+  // Panning past the live tail stops at it and follows again.
+  eng.pan_by(2.0)
+  assert_eq(eng.viewport(), (939000.0, 999000.0))
+  assert_true(eng.following())
   // Cursor snaps to nearest sample and reports values.
   eng.move_cursor_to_frac(0.0)
   eng.set_range(0.0, 999000.0)
@@ -245,7 +250,20 @@ test "render_plot and render_overlay emit valid canonical HDB1" {
   let plot_bytes = plot.to_bytes()
   assert_true(@UiCanvas.draw_batch_is_hdb1(plot_bytes))
   let cmds = @UiCanvas.draw_batch_decode(plot_bytes).unwrap()
-  assert_true(cmds.length() > 20)
+  // Both series are stroked as paths; the gap splits the first into runs.
+  let strokes = cmds.filter(fn(c) { c is StrokePath(_, _, _) })
+  assert_true(strokes.length() >= 2)
+  assert_true(
+    strokes
+    .iter()
+    .any(fn(c) {
+      match c {
+        StrokePath(p, _, _) =>
+          p.filter(fn(v) { v is MoveTo(_, _) }).length() >= 2
+        _ => false
+      }
+    }),
+  )
   // Overlay is a separate, small batch; empty when no cursor/selection.
   let overlay0 = @o11y.render_overlay(eng, rect)
   let overlay0_cmds = @UiCanvas.draw_batch_decode(overlay0.to_bytes()).unwrap()
@@ -320,9 +338,10 @@ test "format_value units and cursor readout render path" {
   let mut saw_value250 = false
   for c in @UiCanvas.draw_batch_decode(bytes).unwrap() {
     match c {
-      DrawText(t, _, _, _, _, _, _, _, _) if t == "deploy" => saw_deploy = true
-      DrawText(t, _, _, _, _, _, _, _, _) if t == "SLO" => saw_slo = true
-      DrawText(t, _, _, _, _, _, _, _, _) if t == "latency 250ms" =>
+      DrawText(t, _, _, _, _, _, _, _, _, _) if t == "deploy" =>
+        saw_deploy = true
+      DrawText(t, _, _, _, _, _, _, _, _, _) if t == "SLO" => saw_slo = true
+      DrawText(t, _, _, _, _, _, _, _, _, _) if t == "250ms" =>
         saw_value250 = true
       _ => ()
     }

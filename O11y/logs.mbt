@@ -299,7 +299,9 @@ pub fn render_log_volume(
     bg.b().to_double() / 255.0,
     bg.a().to_double() / 255.0,
   )
-  out.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  if ba > 0.0 {
+    out.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  }
   let lum = 0.299 * br + 0.587 * bgc + 0.114 * bb
   let (lr3, lg3, lb3) = if lum > 0.6 {
     (0.15, 0.15, 0.18)

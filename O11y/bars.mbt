@@ -37,7 +37,9 @@ pub fn render_bars(
     bg.b().to_double() / 255.0,
     bg.a().to_double() / 255.0,
   )
-  b.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  if ba > 0.0 {
+    b.fill_rect(rect.x, rect.y, rect.w, rect.h, br, bgc, bb, a=ba)
+  }
   let lum = 0.299 * br + 0.587 * bgc + 0.114 * bb
   let (lr2, lg2, lb2) = if lum > 0.6 {
     (0.15, 0.15, 0.18)
