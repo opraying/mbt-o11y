@@ -9,7 +9,7 @@
 /// the reconciler's pan recognizer re-emits them as pan gestures — so
 /// drag-pan and pinch/Cmd-wheel zoom work on the canvas node today.
 /// TEA apps that need Msg dispatch can instead wrap the returned node
-/// with `@UiNative.pan` / `@UiNative.on_zoom` (see examples/o11y_demo).
+/// with `@UiNative.pan` / `@UiNative.on_zoom` (see cmd/playground).
 
 ///|
 
@@ -46,6 +46,10 @@ fn[Msg, R] o11y_canvas_node(
   on_zoom~ : ((@UiHostCore.ZoomGesture) -> Unit)? = None,
   on_pointer_move~ : ((Double, Double) -> Unit)? = None,
   on_pointer_down_msg~ : ((Double, Double) -> Msg?)? = None,
+  on_input~ : ((@UiHostCore.InputEvent) -> Msg?)? = None,
+  wheel~ : @UiHostCore.WheelCapture = Horizontal,
+  cursor~ : String = "",
+  damage~ : @UiCanvas.CanvasDamage? = None,
 ) -> @Ui.ViewNode[Msg, R] {
   let wi = width.round().to_int().max(1)
   let hi = height.round().to_int().max(1)
@@ -54,8 +58,12 @@ fn[Msg, R] o11y_canvas_node(
   )
   b = b.prop_num("width", wi.to_double()).prop_num("height", hi.to_double())
   b = b.prop_bytes("batch", batch)
+  match damage {
+    Some(d) => b = b.prop_str(@UiCanvas.CANVAS_DAMAGE_PROP, d.encode())
+    None => ()
+  }
   if !id.is_empty() {
-    b = b.prop_str("id", id)
+    b = b.prop_str("id", id).prop_str("testid", id)
   }
   match on_click {
     Some(cb) =>
@@ -145,6 +153,22 @@ fn[Msg, R] o11y_canvas_node(
       })
     None => ()
   }
+  match on_input {
+    Some(cb) =>
+      b = b
+        .prop_bool("input_enabled", true)
+        .prop_str("input_wheel", wheel.to_token())
+        .on_ex(@UiHostCore.INPUT_EVENT_NAME, fn(ev) {
+          match @UiHostCore.InputEvent::decode(ev.value()) {
+            Some(input) => cb(input)
+            None => None
+          }
+        })
+    None => ()
+  }
+  if cursor != "" {
+    b = b.prop_str("cursor", cursor)
+  }
   match on_zoom {
     Some(cb) => {
       b = b.prop_bool("zoom_enabled", true)
@@ -164,81 +188,325 @@ fn[Msg, R] o11y_canvas_node(
 }
 
 ///|
-/// Bare canvas node for the time-series chart (no layout wrapper), for
-/// hosts that attach their own gesture wrappers (e.g. `@UiNative.pan` /
-/// `@UiNative.on_zoom` in TEA apps) directly to the canvas node.
+/// Plot area of a `time_series_canvas` of the given size (the rest is the
+/// axis gutter). Pointer x in canvas coordinates maps to a viewport
+/// fraction as `(x - rect.x) / rect.w`.
+pub fn time_series_plot_rect(
+  width : Double,
+  height : Double,
+) -> @chart.PlotRect {
+  {
+    x: 52.0,
+    y: 8.0,
+    w: (width - 60.0).max(20.0),
+    h: (height - 32.0).max(20.0),
+  }
+}
+
+///|
+fn hex_of(c : @color.Color) -> UInt32 {
+  (c.r().reinterpret_as_uint() << 16) |
+  (c.g().reinterpret_as_uint() << 8) |
+  c.b().reinterpret_as_uint()
+}
+
+///|
+/// Native hover card in design-system styling (popover surface, border,
+/// radius, shadow, text tokens), placed by a transform the host springs
+/// between positions and faded in / out on presence.
+pub fn[Msg, R] tooltip_card(
+  model : @o11y.TooltipModel,
+  bounds : @chart.PlotRect,
+  id : String,
+) -> @Ui.ViewNode[Msg, R] {
+  let (w, h) = model.size()
+  let card_w = w + 6.0
+  let (x, y) = model.origin(bounds, card_w, h=h + 4.0)
+  let rows : Array[@Ui.ViewNode[Msg, R]] = [
+    @UiKitReactive.comp_text(
+      model.header,
+      class="text-[11px] text-muted-foreground tabular-nums",
+    ),
+  ]
+  for i, row in model.rows {
+    let dim = if row.opacity < 0.99 { " opacity-40" } else { "" }
+    let cells : Array[@Ui.ViewNode[Msg, R]] = []
+    match row.color {
+      Some(c) =>
+        cells.push(
+          @UiKitReactive.comp_box(
+            class="rounded-[2px] shrink-0",
+            width=Some(8.0),
+            height=Some(8.0),
+            bg=Some(hex_of(c)),
+          ),
+        )
+      None => ()
+    }
+    let label_cls = if row.color is Some(_) {
+      "flex-1 text-[11px] text-popover-foreground"
+    } else {
+      "flex-1 text-[11px] text-muted-foreground"
+    }
+    rows.push(
+      @UiKitReactive.comp_row(
+        class="items-center gap-2" + dim,
+        key="row-\{i}",
+        children=[
+          ..cells,
+          @UiKitReactive.comp_text(row.label, class=label_cls),
+          @UiKitReactive.comp_text(
+            row.value,
+            class="text-[11px] font-semibold text-popover-foreground tabular-nums",
+          ),
+        ],
+      ),
+    )
+  }
+  @Ui.ViewBuilder::make("ui:vstack")
+  .key(id + "-tooltip")
+  .prop_str("testid", id + "-tooltip")
+  .prop_str(
+    "class", "gap-1 px-2.5 py-2 rounded-lg border border-border bg-popover shadow-md pointer-events-none",
+  )
+  .prop_num("width", card_w)
+  .prop_num("translate_x", x)
+  .prop_num("translate_y", y)
+  .prop_str(
+    "__motion_transition",
+    @UiHostCore.anim_spring(stiffness=420.0, damping=36.0).encode(),
+  )
+  .prop_bool("__motion_layout", false)
+  // Fades in; leaves at once (a readout must never outlive the pointer).
+  .prop_str("__presence_enter", @UiHostCore.PresenceEffect::Fade.encode())
+  .children(rows)
+}
+
+///|
+/// Layered time-series chart node: the data layer (cached by the engine, so
+/// pointer moves never rebuild it), an interaction canvas (crosshair, focus
+/// dots, brush) and a native tooltip card, stacked in one `ui:zstack`.
+///
+/// `on_input` receives the canvas's whole input stream (pointer, wheel,
+/// pinch, keys; see `@o11y.Interaction`). The usual handler is
+/// `engine.handle_input(ev, time_series_plot_rect(width, height))`, or
+/// `@o11y.apply_intents(linked_engines, engine.interaction().handle(...))`
+/// for charts sharing one viewport and cursor.
 pub fn[Msg, R] time_series_canvas(
   engine : @o11y.ChartEngine,
   width~ : Double = 640.0,
   height~ : Double = 240.0,
   theme~ : @o11y.ChartTheme = @o11y.ChartTheme::default(),
-  on_click~ : (() -> Unit)? = None,
-  on_pan_start~ : ((@UiHostCore.PanGesture) -> Unit)? = None,
-  on_pan_move~ : ((@UiHostCore.PanGesture) -> Unit)? = None,
-  on_pan_end~ : ((@UiHostCore.PanGesture) -> Unit)? = None,
-  on_zoom~ : ((@UiHostCore.ZoomGesture) -> Unit)? = None,
-  on_pointer_move~ : ((Double, Double) -> Unit)? = None,
+  on_input~ : ((@UiHostCore.InputEvent) -> Msg?)? = None,
+  native_tooltip~ : Bool = true,
   id~ : String = "o11y-time-series-chart",
 ) -> @Ui.ViewNode[Msg, R] {
   engine.sync_follow()
-  let rect : @chart.PlotRect = {
-    x: 44.0,
-    y: 8.0,
-    w: (width - 52.0).max(20.0),
-    h: (height - 32.0).max(20.0),
-  }
+  let rect = time_series_plot_rect(width, height)
   engine.set_width_px(rect.w.round().to_int().max(1))
-  let batch = @o11y.render_merged(engine, rect, theme~)
-  o11y_canvas_node(
-    batch.to_bytes(),
-    width,
-    height,
-    id=id + "-canvas",
-    on_click~,
-    on_pan_start~,
-    on_pan_move~,
-    on_pan_end~,
-    on_zoom~,
-    on_pointer_move~,
+  let plot = engine.plot_batch(rect, theme)
+  let overlay = @o11y.render_overlay(
+    engine,
+    rect,
+    theme~,
+    tooltip=!native_tooltip,
   )
+  let cursor = if engine.interaction().dragging() {
+    "grabbing"
+  } else {
+    "crosshair"
+  }
+  let layers : Array[@Ui.ViewNode[Msg, R]] = [
+    o11y_canvas_node(
+      plot,
+      width,
+      height,
+      id=id + "-plot",
+      damage=Some(engine.plot_damage()),
+    ),
+    o11y_canvas_node(
+      overlay.to_bytes(),
+      width,
+      height,
+      id=id + "-canvas",
+      on_input~,
+      cursor~,
+    ),
+  ]
+  if native_tooltip && !engine.interaction().dragging() {
+    match @o11y.tooltip_model(engine, rect, theme) {
+      Some(model) => layers.push(tooltip_card(model, rect, id))
+      None => ()
+    }
+  }
+  layered(layers, width, height)
 }
 
 ///|
-/// Live time-series chart: engine frame → merged plot+overlay HDB1 batch
-/// on one canvas node, wrapped in a fixed-size card.
+fn[Msg, R] layered(
+  layers : Array[@Ui.ViewNode[Msg, R]],
+  width : Double,
+  height : Double,
+) -> @Ui.ViewNode[Msg, R] {
+  @Ui.ViewBuilder::make("ui:zstack")
+  .prop_str("class", "shrink-0 items-start")
+  .prop_num("width", width)
+  .prop_num("height", height)
+  .children(layers)
+}
+
+///|
+/// Live time-series chart: `time_series_canvas` in a fixed-size card. With
+/// `on_change` the engine handles its own input (hover readout, drag pan,
+/// brush and pinch / wheel zoom, keys) and `on_change` asks the app to
+/// re-render.
 pub fn[Msg, R] time_series_chart(
   engine : @o11y.ChartEngine,
   width~ : Double = 640.0,
   height~ : Double = 240.0,
   theme~ : @o11y.ChartTheme = @o11y.ChartTheme::default(),
-  on_click~ : (() -> Unit)? = None,
-  on_pan_start~ : ((@UiHostCore.PanGesture) -> Unit)? = None,
-  on_pan_move~ : ((@UiHostCore.PanGesture) -> Unit)? = None,
-  on_pan_end~ : ((@UiHostCore.PanGesture) -> Unit)? = None,
-  on_zoom~ : ((@UiHostCore.ZoomGesture) -> Unit)? = None,
-  on_pointer_move~ : ((Double, Double) -> Unit)? = None,
+  on_change~ : (() -> Msg?)? = None,
   id~ : String = "o11y-time-series-chart",
 ) -> @Ui.ViewNode[Msg, R] {
+  let rect = time_series_plot_rect(width, height)
+  let on_input : ((@UiHostCore.InputEvent) -> Msg?)? = match on_change {
+    Some(cb) =>
+      Some(fn(ev) { if engine.handle_input(ev, rect) { cb() } else { None } })
+    None => None
+  }
   let canvas = time_series_canvas(
     engine,
     width~,
     height~,
     theme~,
-    on_click~,
-    on_pan_start~,
-    on_pan_move~,
-    on_pan_end~,
-    on_zoom~,
-    on_pointer_move~,
+    on_input~,
     id~,
   )
   @UiKitReactive.comp_col(
     id~,
-    class="overflow-hidden rounded-md bg-canvas shrink-0",
+    class="rounded-md shrink-0",
     width=Some(width),
     height=Some(height),
     children=[canvas],
   )
+}
+
+///|
+/// Height of the overview strip above an interactive waterfall.
+pub let waterfall_overview_height : Double = 30.0
+
+///|
+/// Interactive trace waterfall: an overview strip (brush or drag the time
+/// window, wheel / pinch zoom, double click for the whole trace) above the
+/// span rows (hover readout, click to select, chevron to fold, drag pan,
+/// Shift+drag brush, pinch / Cmd+wheel zoom, keys). Route the two input
+/// streams to `view.handle_overview_input` / `view.handle_input` with
+/// `waterfall_overview_rect` / `waterfall_rect`.
+pub fn[Msg, R] trace_waterfall_view(
+  view : @o11y.WaterfallView,
+  width~ : Double = 640.0,
+  theme~ : @o11y.ChartTheme = @o11y.ChartTheme::default(),
+  selected_id~ : String? = None,
+  on_input~ : ((@UiHostCore.InputEvent) -> Msg?)? = None,
+  on_overview_input~ : ((@UiHostCore.InputEvent) -> Msg?)? = None,
+  id~ : String = "o11y-waterfall",
+) -> @Ui.ViewNode[Msg, R] {
+  let height = view.height()
+  let rect = waterfall_rect(view, width)
+  let ov = @o11y.waterfall_overview_rect(width, waterfall_overview_height)
+  // Span lanes are memoized; the window / brush layer redraws on input.
+  let overview = layered(
+    [
+      o11y_canvas_node(
+        view.render_overview_lanes_bytes(ov, theme),
+        width,
+        waterfall_overview_height,
+        id=id + "-overview-lanes",
+      ),
+      o11y_canvas_node(
+        view.render_overview_window(ov, theme).to_bytes(),
+        width,
+        waterfall_overview_height,
+        id=id + "-overview",
+        on_input=on_overview_input,
+        wheel=All,
+        cursor="ew-resize",
+      ),
+    ],
+    width,
+    waterfall_overview_height,
+  )
+  // Rows are memoized; hovering only re-encodes the thin hover layer.
+  let layers : Array[@Ui.ViewNode[Msg, R]] = [
+    o11y_canvas_node(
+      view.render_rows_bytes(rect, theme, selected_id~),
+      width,
+      height,
+      id=id + "-rows",
+    ),
+    o11y_canvas_node(
+      view.render_hover(rect, theme).to_bytes(),
+      width,
+      height,
+      id=id + "-canvas",
+      on_input~,
+      // Long traces scroll their rows with the plain wheel.
+      wheel=if view.scrollable() { All } else { Horizontal },
+      cursor="default",
+    ),
+  ]
+  match view.tooltip() {
+    Some(model) => layers.push(tooltip_card(model, rect, id))
+    None => ()
+  }
+  @UiKitReactive.comp_col(id~, class="gap-2 shrink-0", width=Some(width), children=[
+    overview,
+    layered(layers, width, height),
+  ])
+}
+
+///|
+/// Canvas rect of an interactive waterfall of `width`.
+pub fn waterfall_rect(
+  view : @o11y.WaterfallView,
+  width : Double,
+) -> @chart.PlotRect {
+  { x: 0.0, y: 0.0, w: width, h: view.height(), }
+}
+
+///|
+/// Interactive flame graph (click a frame to zoom into it, drag pan, pinch
+/// / wheel zoom, double click or Esc for the whole profile, hover readout).
+/// Route input to `view.handle_input(ev, flame_rect(view, width))`.
+pub fn[Msg, R] flame_view_chart(
+  view : @o11y.FlameView,
+  width~ : Double = 640.0,
+  theme~ : @o11y.ChartTheme = @o11y.ChartTheme::default(),
+  highlight~ : String = "",
+  on_input~ : ((@UiHostCore.InputEvent) -> Msg?)? = None,
+  id~ : String = "o11y-flame",
+) -> @Ui.ViewNode[Msg, R] {
+  let rect = flame_rect(view, width)
+  let layers : Array[@Ui.ViewNode[Msg, R]] = [
+    o11y_canvas_node(
+      view.render(rect, theme, highlight~).to_bytes(),
+      width,
+      rect.h,
+      id=id + "-canvas",
+      on_input~,
+      cursor="pointer",
+    ),
+  ]
+  match view.tooltip() {
+    Some(model) => layers.push(tooltip_card(model, rect, id))
+    None => ()
+  }
+  layered(layers, width, rect.h)
+}
+
+///|
+pub fn flame_rect(view : @o11y.FlameView, width : Double) -> @chart.PlotRect {
+  { x: 0.0, y: 0.0, w: width, h: view.height(), }
 }
 
 ///|
@@ -251,28 +519,48 @@ pub fn[Msg, R] heatmap_chart(
   height~ : Double = 200.0,
   percentiles~ : Array[Double] = [0.5, 0.99],
   bg~ : @color.Color = @color.Color::rgba(r=24, g=24, b=27, a=255),
+  on_input~ : ((@UiHostCore.InputEvent) -> Msg?)? = None,
+  pointer~ : (Double, Double)? = None,
   id~ : String = "o11y-heatmap",
 ) -> @Ui.ViewNode[Msg, R] {
-  let rect : @chart.PlotRect = {
+  let rect = heatmap_rect(width, height)
+  let view : @o11y.HeatmapView = { x0, x1, percentiles, }
+  let layers : Array[@Ui.ViewNode[Msg, R]] = [
+    o11y_canvas_node(
+      store.render_bytes(rect, view, bg~),
+      width,
+      height,
+      id=id + "-canvas",
+      on_input~,
+      cursor="crosshair",
+    ),
+  ]
+  match pointer {
+    Some((px, py)) =>
+      match @o11y.heatmap_tooltip(store, rect, view, px, py) {
+        Some(model) => layers.push(tooltip_card(model, rect, id))
+        None => ()
+      }
+    None => ()
+  }
+  @UiKitReactive.comp_col(
+    id~,
+    class="rounded-md shrink-0",
+    width=Some(width),
+    height=Some(height),
+    children=[layered(layers, width, height)],
+  )
+}
+
+///|
+/// Plot area of a `heatmap_chart` of the given size.
+pub fn heatmap_rect(width : Double, height : Double) -> @chart.PlotRect {
+  {
     x: 36.0,
     y: 8.0,
     w: (width - 44.0).max(20.0),
     h: (height - 28.0).max(20.0),
   }
-  let batch = @o11y.render_heatmap(store, rect, { x0, x1, percentiles, }, bg~)
-  let canvas = o11y_canvas_node(
-    batch.to_bytes(),
-    width,
-    height,
-    id=id + "-canvas",
-  )
-  @UiKitReactive.comp_col(
-    id~,
-    class="overflow-hidden rounded-md bg-canvas shrink-0",
-    width=Some(width),
-    height=Some(height),
-    children=[canvas],
-  )
 }
 
 ///|
@@ -298,7 +586,7 @@ pub fn[Msg, R] flame_graph_chart(
   )
   @UiKitReactive.comp_col(
     id~,
-    class="overflow-hidden rounded-md bg-canvas shrink-0",
+    class="overflow-hidden rounded-md shrink-0",
     width=Some(width),
     height=Some(height),
     children=[canvas],
@@ -386,7 +674,7 @@ pub fn[Msg, R] trace_waterfall_chart(
   )
   @UiKitReactive.comp_col(
     id~,
-    class="overflow-hidden rounded-md bg-canvas shrink-0",
+    class="overflow-hidden rounded-md shrink-0",
     width=Some(width),
     height=Some(height),
     children=[canvas],
@@ -415,7 +703,7 @@ pub fn[Msg, R] bar_chart(
   let canvas = o11y_canvas_node(b.to_bytes(), width, height, id=id + "-canvas")
   @UiKitReactive.comp_col(
     id~,
-    class="overflow-hidden rounded-md bg-canvas shrink-0",
+    class="overflow-hidden rounded-md shrink-0",
     width=Some(width),
     height=Some(height),
     children=[canvas],
@@ -458,7 +746,7 @@ pub fn[Msg, R] log_volume_chart(
   )
   @UiKitReactive.comp_col(
     id~,
-    class="overflow-hidden rounded-md bg-canvas shrink-0",
+    class="overflow-hidden rounded-md shrink-0",
     width=Some(width),
     height=Some(height),
     children=[canvas],
@@ -530,23 +818,20 @@ fn log_time_label(ms : Double) -> String {
 }
 
 ///|
+/// Row colors come from `LogLevel::color`, the same colors the volume
+/// histogram stacks with, so a level reads the same in both.
+fn level_hex(level : @o11y.LogLevel) -> String {
+  level.color().to_hex_lower()
+}
+
+///|
 fn level_bar_class(level : @o11y.LogLevel) -> String {
-  match level {
-    Error => "bg-red-500"
-    Warn => "bg-amber-500"
-    Info => "bg-emerald-500"
-    Debug => "bg-sky-500"
-  }
+  "bg-[\{level_hex(level)}]"
 }
 
 ///|
 fn level_text_class(level : @o11y.LogLevel) -> String {
-  match level {
-    Error => "text-red-600"
-    Warn => "text-amber-600"
-    Info => "text-emerald-600"
-    Debug => "text-sky-600"
-  }
+  "text-[\{level_hex(level)}]"
 }
 
 ///|
@@ -731,5 +1016,77 @@ pub fn[Msg, R] trace_list(
     class="shrink-0 gap-0.5",
     width=if width > 0.0 { Some(width) } else { None },
     children=rows,
+  )
+}
+
+///|
+/// An item chart (donut, ranked bars, histogram, scatter): its canvas, with
+/// the input stream on it, and the readout card for the hovered item.
+/// Feed input to the chart's `@o11y.ItemHover` with the chart's hit test.
+pub fn[Msg, R] item_chart(
+  batch : @UiCanvas.DrawBatchBuilder,
+  tooltip : @o11y.TooltipModel?,
+  width : Double,
+  height : Double,
+  on_input~ : ((@UiHostCore.InputEvent) -> Msg?)? = None,
+  id~ : String = "o11y-item-chart",
+) -> @Ui.ViewNode[Msg, R] {
+  let layers : Array[@Ui.ViewNode[Msg, R]] = [
+    o11y_canvas_node(
+      batch.to_bytes(),
+      width,
+      height,
+      id=id + "-canvas",
+      on_input~,
+      wheel=Off,
+      cursor="pointer",
+    ),
+  ]
+  match tooltip {
+    Some(model) =>
+      layers.push(
+        tooltip_card(model, { x: 0.0, y: 0.0, w: width, h: height, }, id),
+      )
+    None => ()
+  }
+  layered(layers, width, height)
+}
+
+///|
+/// Plot area of an item chart canvas (room for axis labels).
+pub fn item_rect(
+  width : Double,
+  height : Double,
+  left~ : Double = 0.0,
+  bottom~ : Double = 0.0,
+) -> @chart.PlotRect {
+  {
+    x: left,
+    y: 4.0,
+    w: (width - left - 4.0).max(10.0),
+    h: (height - bottom - 8.0).max(10.0),
+  }
+}
+
+///|
+/// Sparkline canvas (no input).
+pub fn[Msg, R] sparkline(
+  values : Array[Double],
+  color : @color.Color,
+  width~ : Double = 96.0,
+  height~ : Double = 28.0,
+  min~ : Double? = None,
+  id~ : String = "o11y-sparkline",
+) -> @Ui.ViewNode[Msg, R] {
+  o11y_canvas_node(
+    @o11y.render_sparkline(
+      values,
+      { x: 1.0, y: 1.0, w: width - 2.0, h: height - 2.0, },
+      color,
+      min~,
+    ).to_bytes(),
+    width,
+    height,
+    id~,
   )
 }

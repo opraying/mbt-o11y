@@ -33,15 +33,155 @@ test "shell components mount engines onto canvas nodes" {
   eng.attach(store)
   let ts = @shell.time_series_chart(eng, width=320.0, height=120.0)
   assert_true(dump_contains_canvas(ts))
-  // Gesture callbacks present: node still builds (props/events attached).
+  // Interactive: the overlay canvas takes the host input stream.
   let ts_g = @shell.time_series_chart(
     eng,
     width=320.0,
     height=120.0,
-    on_pan_move=Some(fn(_) { () }),
-    on_zoom=Some(fn(_) { () }),
+    on_change=Some(fn() { None }),
   )
   assert_true(dump_contains_canvas(ts_g))
+  assert_true(dump_string(ts_g).contains("horizontal"))
+}
+
+///|
+fn sample_spans() -> Array[@o11y.Span] {
+  [
+    {
+      span_id: "a1",
+      trace_id: "t1",
+      parent_id: None,
+      name: "POST /checkout",
+      service: "api-gateway",
+      start_ms: 0.0,
+      duration_ms: 200.0,
+      is_error: false,
+      events: [],
+    },
+    {
+      span_id: "a2",
+      trace_id: "t1",
+      parent_id: Some("a1"),
+      name: "processPayment",
+      service: "payment-svc",
+      start_ms: 80.0,
+      duration_ms: 60.0,
+      is_error: true,
+      events: [],
+    },
+  ]
+}
+
+///|
+fn move_to(x : Double, y : Double) -> @UiHostCore.InputEvent {
+  Pointer({
+    phase: Move,
+    x,
+    y,
+    button: 0,
+    pressed: false,
+    clicks: 0,
+    mods: @UiHostCore.InputModifiers::none(),
+    time_ms: 0.0,
+  })
+}
+
+///|
+test "interactive waterfall: hover readout card, overview brush zooms the rows" {
+  let model = @o11y.TraceModel::from_spans(sample_spans())
+  let view = @o11y.WaterfallView::new(
+    model,
+    label_width=120.0,
+    right_gutter=40.0,
+  )
+  let rect = @shell.waterfall_rect(view, 480.0)
+  // Hover the second row: a pointer-anchored span card appears.
+  let y = view.axis_height + view.row_height * 1.5
+  assert_eq(view.handle_input(move_to(300.0, y), rect), Redraw)
+  assert_eq(view.hover_row(), Some(1))
+  let node : @Ui.ViewNode[Unit, @Ui.NoEnv] = @shell.trace_waterfall_view(
+    view,
+    width=480.0,
+    id="wf",
+  )
+  let s = dump_string(node)
+  assert_true(s.contains("wf-tooltip"))
+  assert_true(s.contains("processPayment"))
+  assert_true(s.contains("payment-svc"))
+  // Brushing the overview's first half zooms the waterfall to it.
+  let ov = @o11y.waterfall_overview_rect(
+    480.0, @shell.waterfall_overview_height,
+  )
+  let press = fn(
+    phase : @UiHostCore.PointerPhase,
+    x : Double,
+  ) -> @UiHostCore.InputEvent {
+    Pointer({
+      phase,
+      x,
+      y: 10.0,
+      button: 0,
+      pressed: phase != Up,
+      clicks: 1,
+      mods: @UiHostCore.InputModifiers::none(),
+      time_ms: 0.0,
+    })
+  }
+  ignore(view.handle_overview_input(press(Down, 0.0), ov))
+  ignore(view.handle_overview_input(press(Move, 240.0), ov))
+  assert_true(view.handle_overview_input(press(Up, 240.0), ov))
+  assert_eq(view.time_range(), (0.0, 100.0))
+  assert_true(view.zoomed())
+  // Clicking a row selects its span.
+  let click = fn(phase : @UiHostCore.PointerPhase) -> @UiHostCore.InputEvent {
+    Pointer({
+      phase,
+      x: 300.0,
+      y,
+      button: 0,
+      pressed: phase == Down,
+      clicks: 1,
+      mods: @UiHostCore.InputModifiers::none(),
+      time_ms: 0.0,
+    })
+  }
+  ignore(view.handle_input(click(Down), rect))
+  assert_eq(view.handle_input(click(Up), rect), Select("a2"))
+}
+
+///|
+test "interactive flame graph zooms into a clicked frame" {
+  let root = @o11y.profile_from_folded("main;a;b 30\nmain;c 70\n")
+  let view = @o11y.FlameView::new(root)
+  let rect = @shell.flame_rect(view, 400.0)
+  // Root, then main; depth 2: "a" covers the first 30 %, "c" the rest.
+  let y = 4.0 + view.row_h * 2.5
+  ignore(view.handle_input(move_to(60.0, y), rect))
+  match view.tooltip() {
+    Some(t) => assert_eq(t.header, "a")
+    None => fail("no flame readout")
+  }
+  let at = fn(phase : @UiHostCore.PointerPhase) -> @UiHostCore.InputEvent {
+    Pointer({
+      phase,
+      x: 60.0,
+      y,
+      button: 0,
+      pressed: phase == Down,
+      clicks: 1,
+      mods: @UiHostCore.InputModifiers::none(),
+      time_ms: 0.0,
+    })
+  }
+  ignore(view.handle_input(at(Down), rect))
+  assert_eq(view.handle_input(at(Up), rect), Pick("a"))
+  let (lo, hi) = view.range()
+  assert_true(lo.abs() < 1.0e-9 && (hi - 0.3).abs() < 0.01)
+  let node : @Ui.ViewNode[Unit, @Ui.NoEnv] = @shell.flame_view_chart(
+    view,
+    width=400.0,
+  )
+  assert_true(dump_contains_canvas(node))
 }
 
 ///|
@@ -256,4 +396,110 @@ test "sync_o11y_canvas prefers the layout frame when the session lays out" {
   })
   assert_eq(built, [(300.0, 120.0)])
   session.dispose()
+}
+
+///|
+test "log_list colors levels with LogLevel::color" {
+  let rows : Array[@o11y.LogEntry] = [
+    { time_ms: 0.0, level: Info, message: "ok", service: "api", trace_id: "", },
+    {
+      time_ms: 1.0,
+      level: Error,
+      message: "boom",
+      service: "api",
+      trace_id: "",
+    },
+  ]
+  let s = dump_string(@shell.log_list(rows, width=400.0))
+  assert_true(
+    s.contains("bg-[" + @o11y.LogLevel::Info.color().to_hex_lower() + "]"),
+  )
+  assert_true(
+    s.contains("text-[" + @o11y.LogLevel::Error.color().to_hex_lower() + "]"),
+  )
+  assert_true(@o11y.LogLevel::Info.color().to_hex_lower().has_prefix("#"))
+}
+
+///|
+fn long_trace(n : Int32) -> Array[@o11y.Span] {
+  let spans : Array[@o11y.Span] = [
+    {
+      span_id: "root",
+      trace_id: "t",
+      parent_id: None,
+      name: "job",
+      service: "batch",
+      start_ms: 0.0,
+      duration_ms: n.to_double() * 2.0,
+      is_error: false,
+      events: [],
+    },
+  ]
+  for i in 0..<n {
+    spans.push({
+      span_id: "s\{i}",
+      trace_id: "t",
+      parent_id: Some("root"),
+      name: "step \{i}",
+      service: if i % 3 == 0 {
+        "db"
+      } else {
+        "worker"
+      },
+      start_ms: i.to_double() * 2.0,
+      duration_ms: 1.5,
+      is_error: i == n - 1,
+      events: [],
+    })
+  }
+  spans
+}
+
+///|
+test "long traces scroll inside the waterfall and hover reuses the rows batch" {
+  let model = @o11y.TraceModel::from_spans(long_trace(5000))
+  let view = @o11y.WaterfallView::new(model, label_width=120.0, max_rows=20)
+  let rect = @shell.waterfall_rect(view, 480.0)
+  assert_true(view.scrollable())
+  assert_eq(view.visible_rows(), 20)
+  assert_eq(rect.h, view.axis_height + 20.0 * view.row_height + 4.0)
+  let theme = @o11y.ChartTheme::default()
+  let rows0 = view.render_rows_bytes(rect, theme)
+  // Hover only redraws the thin hover layer: same rows batch.
+  let y = view.axis_height + view.row_height * 3.5
+  ignore(view.handle_input(move_to(300.0, y), rect))
+  assert_eq(view.hover_row(), Some(3))
+  assert_true(view.render_rows_bytes(rect, theme) == rows0)
+  // Plain wheel down by five rows scrolls; hover follows the content.
+  let wheel = fn(dy : Double) -> @UiHostCore.InputEvent {
+    Wheel({
+      x: 300.0,
+      y,
+      dx: 0.0,
+      dy,
+      precise: true,
+      momentum: false,
+      phase: Move,
+      mods: @UiHostCore.InputModifiers::none(),
+      time_ms: 0.0,
+    })
+  }
+  assert_eq(view.handle_input(wheel(-5.0 * view.row_height), rect), Redraw)
+  assert_eq(view.first_row(), 5)
+  assert_eq(view.hover_row(), Some(8))
+  assert_true(view.render_rows_bytes(rect, theme) != rows0)
+  // Scrolling clamps at both ends.
+  ignore(view.handle_input(wheel(100.0 * view.row_height), rect))
+  assert_eq(view.first_row(), 0)
+  // Revealing the failed last span scrolls to the bottom.
+  view.reveal_row(model.row_count() - 1)
+  assert_eq(view.first_row(), model.row_count() - 20)
+  // The overview stays one lane-per-pixel batch however long the trace.
+  let ov = @o11y.waterfall_overview_rect(
+    480.0, @shell.waterfall_overview_height,
+  )
+  let lanes = @UiCanvas.draw_batch_decode(
+    view.render_overview_lanes_bytes(ov, theme),
+  ).unwrap()
+  assert_true(lanes.length() < 2000)
 }
