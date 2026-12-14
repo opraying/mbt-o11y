@@ -1,0 +1,25 @@
+// macOS entry point for the o11y playground: a native window mounting
+// `Playground.playground_app`, a timer forwarding the wall clock as
+// `Tick`, window-size polling forwarded as `Resize`, and a scripted
+// `--smoke-test` that clicks through every page and captures screenshots.
+import {
+  "moonbitlang/core/env",
+  "opraying/objc2/AppKit",
+  "opraying/objc2/Foundation",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui-native/UiNativeReconciler",
+  "opraying/ui-host/HostAppKit",
+  "opraying/ui-host/HostAppleCg",
+  "opraying/ui-host/UiCanvas",
+  "opraying/objc2/CoreGraphics",
+  "opraying/objc2/Objc2Runtime",
+  "opraying/ui-native/UiAppKit",
+  "opraying/o11y-playground/Playground" @app,
+  "opraying/o11y/O11y",
+  "moonbitlang/core/math",
+  "opraying/ui-kit/UiKitChart" @chart,
+}
+
+supported_targets = "native"
+
+pkgtype(kind: "executable")

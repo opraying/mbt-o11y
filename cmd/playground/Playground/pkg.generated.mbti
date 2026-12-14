@@ -1,0 +1,246 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "opraying/o11y-playground/Playground"
+
+import {
+  "moonbitlang/core/debug",
+  "opraying/o11y/O11y",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui-kit/UiKitChart",
+  "opraying/ui/Ui",
+}
+
+// Values
+pub const SAMPLE_STEP_MS : Double = 100.0
+
+pub const SLO_MS : Double = 250.0
+
+pub const WINDOW_MS : Double = 300000.0
+
+pub let analysis_trace_count : Int32
+
+pub fn chart_plot_batch(Playground, ChartId) -> (Double, Double, Bytes)
+
+pub fn checkout_profile(seed? : Int32, samples? : Int32) -> String
+
+pub fn checkout_trace(Int32, Double, error? : Bool, slow? : Bool) -> (String, Array[@O11y.Span])
+
+pub fn export_trace(Int32, Double, seed? : Int32) -> (String, Array[@O11y.Span])
+
+pub fn fixed(Double, Int32) -> String
+
+pub fn grouped(Int32) -> String
+
+pub let log_page_size : Int32
+
+pub fn playground_app(now_ms~ : Double, live? : Bool, dark? : Bool, tab? : Tab, width? : Double, height? : Double, walk_size? : Int32) -> @Ui.UiComp[Unit, Playground, Msg, @Ui.NoEnv]
+
+pub fn plot_frac(Double, Double) -> Double?
+
+pub fn random_walk(Int32, end_ms~ : Double, step_ms? : Double, seed? : Int32) -> (Array[Double], Array[Double])
+
+pub fn view(@Ui.ViewCtx[Unit], (Msg) -> Unit, Playground) -> @Ui.ViewNode[Msg, @Ui.NoEnv]
+
+// Errors
+
+// Types and methods
+pub struct Analysis {
+  services : Array[@O11y.DonutDatum]
+  slowest : Array[@O11y.RankedBar]
+  slowest_trace : Array[String]
+  durations : Array[Double]
+  histogram : @O11y.Histogram
+  points : Array[@O11y.ScatterPoint]
+  scatter_view : @O11y.ScatterView
+  trace_count : Int32
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ChartId {
+  Traffic
+  Latency
+  Cpu
+  Walk
+}
+pub fn ChartId::id(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) enum ItemId {
+  Services
+  Slowest
+  Durations
+  Scatter
+}
+pub fn ItemId::id(Self) -> String
+
+pub(all) struct MetricSample {
+  rate : Double
+  errors : Double
+  p50 : Double
+  p95 : Double
+  p99 : Double
+  cpu : Array[Double]
+}
+
+pub(all) enum Msg {
+  Tick(Double)
+  Frame(Double)
+  Resize(Double, Double)
+  SelectTab(Tab)
+  ToggleLive
+  ToggleScheme
+  ResetZoom
+  ZoomBack
+  ChartInput(ChartId, @UiHostCore.InputEvent)
+  HeatInput(@UiHostCore.InputEvent)
+  TraceInput(@UiHostCore.InputEvent)
+  TraceOverviewInput(@UiHostCore.InputEvent)
+  FlameInput(@UiHostCore.InputEvent)
+  ItemInput(ItemId, @UiHostCore.InputEvent)
+  ClearService
+  FocusSeries(ChartId, Int32?)
+  ChartZoomBy(ChartId, Double)
+  ToggleSeries(ChartId, Int32)
+  SetLatencyHeatmap(Bool)
+  LoadWalk(Int32)
+  ToggleLevel(@O11y.LogLevel)
+  SetLogQuery(String)
+  SelectLog(Int32)
+  LogPage(Int32)
+  OpenTrace(String)
+  OpenLargeTrace(Int32)
+  ToggleErrorsOnly
+  SelectTrace(String)
+  ToggleSpan(String)
+  SelectSpan(String)
+  Highlight(String)
+}
+
+pub struct Playground {
+  start_ms : Double
+  mut now_ms : Double
+  mut live : Bool
+  mut dark : Bool
+  mut was_animating : Bool
+  mut tab : Tab
+  mut width : Double
+  mut height : Double
+  mut ticks : Int32
+  mut last : MetricSample
+  traffic : @O11y.TimeSeriesStore
+  latency : @O11y.TimeSeriesStore
+  cpu : @O11y.TimeSeriesStore
+  traffic_chart : @O11y.ChartEngine
+  latency_chart : @O11y.ChartEngine
+  cpu_chart : @O11y.ChartEngine
+  heat : @O11y.HeatmapStore
+  mut latency_heatmap : Bool
+  walk : @O11y.TimeSeriesStore
+  walk_chart : @O11y.ChartEngine
+  mut walk_size : Int32
+  mut heat_pointer : (Double, Double)?
+  waterfall : @O11y.WaterfallView
+  flame : @O11y.FlameView
+  services_hover : @O11y.ItemHover
+  slowest_hover : @O11y.ItemHover
+  durations_hover : @O11y.ItemHover
+  scatter_hover : @O11y.ItemHover
+  mut analysis_service : String?
+  mut gestures : Int32
+  log_feed : ServiceLogs
+  logs : @O11y.LogStore
+  mut log_levels : Array[@O11y.LogLevel]
+  mut log_query : String
+  mut log_selected : (Double, String)?
+  mut log_page : Int32
+  mut errors_only : Bool
+  mut trace_id : String?
+  mut span_id : String?
+  mut large_trace : (Int32, String, Array[@O11y.Span])?
+  mut collapsed : Array[String]
+  profile : @O11y.ProfileNode
+  top : Array[(String, Double, Double)]
+  mut highlight : String
+  // private fields
+}
+pub fn Playground::advance(Self, Double) -> Unit
+pub fn Playground::all_engines(Self) -> Array[@O11y.ChartEngine]
+pub fn Playground::analysis(Self) -> Analysis
+pub fn Playground::chart_height(Self) -> Double
+pub fn Playground::chart_rect(Self, ChartId) -> @UiKitChart.PlotRect
+pub fn Playground::chart_width(Self, ChartId) -> Double
+pub fn Playground::content_width(Self) -> Double
+pub fn Playground::engine(Self, ChartId) -> @O11y.ChartEngine
+pub fn Playground::full_chart_width(Self) -> Double
+pub fn Playground::group(Self, ChartId) -> Array[@O11y.ChartEngine]
+pub fn Playground::half_chart_width(Self) -> Double
+pub fn Playground::heat_rect(Self) -> @UiKitChart.PlotRect
+pub fn Playground::item_count(Self, ItemId) -> Int32
+pub fn Playground::item_hit(Self, ItemId, Double, Double) -> Int32?
+pub fn Playground::item_hover(Self, ItemId) -> @O11y.ItemHover
+pub fn Playground::item_rect(Self, ItemId) -> @UiKitChart.PlotRect
+pub fn Playground::item_size(Self, ItemId) -> (Double, Double)
+pub fn Playground::level_shown(Self, @O11y.LogLevel) -> Bool
+pub fn Playground::load_walk(Self, Int32) -> Unit
+pub fn Playground::log_filter(Self) -> @O11y.LogFilter
+pub fn Playground::log_rows(Self) -> Array[@O11y.LogEntry]
+pub fn Playground::new(now_ms~ : Double, live? : Bool, dark? : Bool, tab? : Tab, width? : Double, height? : Double, walk_size? : Int32) -> Self
+pub fn Playground::open_trace(Self, String) -> Unit
+pub fn Playground::recent(Self, @O11y.TimeSeriesStore, Int32) -> Array[Double]
+pub fn Playground::selected_log(Self) -> @O11y.LogEntry?
+pub fn Playground::selected_spans(Self) -> Array[@O11y.Span]
+pub fn Playground::toggle_span(Self, String) -> Unit
+pub fn Playground::trace_failed(Self, String) -> Bool
+pub fn Playground::trace_root(Self, String) -> @O11y.Span?
+pub fn Playground::trace_spans(Self, String) -> Array[@O11y.Span]
+pub fn Playground::trace_summaries(Self) -> Array[@O11y.TraceSummary]
+pub fn Playground::update(Self, Msg) -> Bool
+pub fn Playground::visible_trace_ids(Self) -> Array[String]
+pub fn Playground::wants_frame(Self) -> Bool
+
+pub struct RequestLatencies {
+  // private fields
+}
+pub fn RequestLatencies::draw(Self, MetricSample, Double) -> Array[Double]
+pub fn RequestLatencies::new(per_sample? : Int32, seed? : Int32) -> Self
+
+pub struct Rng {
+  // private fields
+}
+pub fn Rng::below(Self, Int32) -> Int32
+pub fn Rng::gauss(Self) -> Double
+pub fn Rng::hex(Self, Int32) -> String
+pub fn Rng::new(Int32) -> Self
+pub fn Rng::next(Self) -> Double
+pub fn[T] Rng::pick(Self, Array[T]) -> T
+
+pub struct ServiceLogs {
+  // private fields
+}
+pub fn ServiceLogs::new(seed? : Int32, incidents? : Array[(Double, Double)], max_traces? : Int32) -> Self
+pub fn ServiceLogs::next(Self, Double, Double) -> Array[@O11y.LogEntry]
+pub fn ServiceLogs::recent(Self, Int32) -> Array[String]
+pub fn ServiceLogs::trace(Self, String) -> Array[@O11y.Span]?
+pub fn ServiceLogs::trace_count(Self) -> Int32
+
+pub struct ServiceMetrics {
+  // private fields
+}
+pub fn ServiceMetrics::new(seed? : Int32, incidents? : Array[(Double, Double)]) -> Self
+pub fn ServiceMetrics::next(Self, Double) -> MetricSample
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Tab {
+  Metrics
+  Logs
+  Traces
+  Profiles
+  Analysis
+}
+pub fn Tab::all() -> Array[Self]
+pub fn Tab::from_id(String) -> Self?
+pub fn Tab::id(Self) -> String
+pub fn Tab::label(Self) -> String
+
+// Type aliases
+
+// Traits

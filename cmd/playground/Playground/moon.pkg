@@ -1,0 +1,26 @@
+// Live playground app (`opraying/o11y-playground/Playground`, `native+js`):
+// a checkout-service dashboard driving every `opraying/o11y` component from
+// seeded synthetic feeds. Host entry points (AppKit window, ...) live in
+// sibling packages and only mount `playground_app` and forward ticks.
+import {
+  "opraying/ui/Ui",
+  "opraying/ui-host/UiHostCore",
+  "opraying/ui-native/UiNative",
+  "opraying/ui-kit/UiKitReactive",
+  "opraying/ui-kit/UiKitAuthoring",
+  "opraying/ui-kit/UiKitComponents",
+  "opraying/ui-kit/UiKitSkinCore",
+  "opraying/tailwind/TailwindTokens",
+  "opraying/colors/Colors" @color,
+  "opraying/o11y/O11y",
+  "opraying/o11y/O11yUi",
+  "opraying/ui-kit/UiKitChart" @chart,
+  "moonbitlang/core/math",
+  "moonbitlang/core/double",
+}
+
+import {
+  "opraying/ui-native/UiNativeTesting",
+} for "wbtest"
+
+supported_targets = "native+js"
