@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.opraying.o11y.playground">
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35" />
+    <application
+        android:label="o11y playground"
+        android:hasCode="true"
+        android:supportsRtl="true">
+        <activity
+            android:name="mbt.runtime.MbtActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

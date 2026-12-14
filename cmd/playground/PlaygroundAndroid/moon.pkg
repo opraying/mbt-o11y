@@ -1,0 +1,24 @@
+// Android entry point for the o11y playground: `MbtActivity.onCreate` runs
+// this library's `init`, which mounts the same `Playground.playground_app`
+// on the Activity through the Android host (zero WebView). Build and pack
+// it with `mbt-ui-native/scripts` tooling (see the playground README).
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/ref",
+  "opraying/jni/AndroidApp",
+  "opraying/jni/AndroidUtil",
+  "opraying/jni/AndroidView",
+  "opraying/jni/JniRuntime",
+  "opraying/ui-native/UiAndroid",
+  "opraying/ui-native/UiNative",
+  "opraying/ui-native/UiNativeReconciler",
+  "opraying/o11y-playground/Playground" @app,
+}
+
+pkgtype(kind: "foreign_library")
+
+supported_targets = "native"
+
+options(
+  "native-stub": [ "entry.c" ],
+)
