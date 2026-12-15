@@ -403,6 +403,13 @@ test "log_list colors levels with LogLevel::color" {
   let rows : Array[@o11y.LogEntry] = [
     { time_ms: 0.0, level: Info, message: "ok", service: "api", trace_id: "", },
     {
+      time_ms: 0.5,
+      level: Warn,
+      message: "slow",
+      service: "api",
+      trace_id: "",
+    },
+    {
       time_ms: 1.0,
       level: Error,
       message: "boom",
@@ -414,9 +421,9 @@ test "log_list colors levels with LogLevel::color" {
   assert_true(
     s.contains("bg-[" + @o11y.LogLevel::Info.color().to_hex_lower() + "]"),
   )
-  assert_true(
-    s.contains("text-[" + @o11y.LogLevel::Error.color().to_hex_lower() + "]"),
-  )
+  assert_true(s.contains("text-blue-700 dark:text-blue-400"))
+  assert_true(s.contains("text-amber-800 dark:text-amber-300"))
+  assert_true(s.contains("text-red-700 dark:text-red-400"))
   assert_true(@o11y.LogLevel::Info.color().to_hex_lower().has_prefix("#"))
 }
 

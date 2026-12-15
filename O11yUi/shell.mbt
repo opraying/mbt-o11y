@@ -832,7 +832,12 @@ fn level_bar_class(level : @o11y.LogLevel) -> String {
 
 ///|
 fn level_text_class(level : @o11y.LogLevel) -> String {
-  "text-[\{level_hex(level)}]"
+  match level {
+    Error => "text-red-700 dark:text-red-400"
+    Warn => "text-amber-800 dark:text-amber-300"
+    Info => "text-blue-700 dark:text-blue-400"
+    Debug => "text-muted-foreground"
+  }
 }
 
 ///|
@@ -986,7 +991,7 @@ pub fn[Msg, R] trace_list(
       b.children([
         @UiKitReactive.comp_text(
           tr.trace_id,
-          class="w-[96px] shrink-0 text-[11px] font-mono text-amber-600 truncate",
+          class="w-[96px] shrink-0 text-[11px] font-mono text-amber-800 dark:text-amber-300 truncate",
         ),
         @UiKitReactive.comp_text(
           tr.root_name,
