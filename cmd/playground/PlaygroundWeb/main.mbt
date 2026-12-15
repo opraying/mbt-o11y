@@ -58,7 +58,7 @@ fn main {
     }
   }
   let (w, h) = client_size(container, (1320.0, 920.0))
-  let (surface, root) = @UiNativeDom.mount(
+  let (surface, root) = @UiNativeDom.mount_css_native(
     doc,
     container,
     @app.playground_app(
