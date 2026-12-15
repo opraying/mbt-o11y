@@ -34,6 +34,7 @@ notarize = false
 [apple.ios]
 min_os = "17.0"
 devices = ["iphone", "ipad"]
+scene_delegate = "O11yPlaygroundSceneDelegate"
 
 [android]
 application_id = "dev.opraying.o11y.playground"
