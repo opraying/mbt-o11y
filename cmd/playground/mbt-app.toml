@@ -1,0 +1,64 @@
+schema_version = 1
+
+[app]
+name = "O11y Playground"
+slug = "o11y-playground"
+id = "dev.opraying.o11y.playground"
+version = "0.1.0"
+build_number = 1
+publisher = "Opraying"
+copyright = "Copyright 2026 Opraying"
+
+[entry]
+model = "native"
+macos = "PlaygroundAppKit"
+ios = "PlaygroundIOS"
+android = "PlaygroundAndroid"
+linux = "PlaygroundGtk"
+windows = "PlaygroundWinUI3"
+web = "PlaygroundWeb"
+
+[capabilities]
+allow = ["network.client"]
+
+[apple]
+signing = "adhoc"
+
+[apple.macos]
+min_os = "14.0"
+category = "public.app-category.developer-tools"
+formats = ["app"]
+hardened_runtime = false
+notarize = false
+
+[apple.ios]
+min_os = "17.0"
+devices = ["iphone", "ipad"]
+
+[android]
+application_id = "dev.opraying.o11y.playground"
+min_sdk = 28
+target_sdk = 35
+abis = ["arm64-v8a"]
+page_size_16kb = true
+formats = ["apk"]
+
+[linux]
+min_glibc = "2.28"
+formats = ["tar.gz", "deb"]
+categories = ["Development"]
+startup_wm_class = "o11y-playground"
+
+[windows]
+ui_backend = "winui3"
+arch = "x86_64"
+min_os = "10.0.19041.0"
+formats = ["zip"]
+subsystem = "windows"
+winappsdk = "1.8"
+winappsdk_mode = "self-contained"
+winappsdk_profile = "ui"
+
+[web]
+formats = ["web"]
+coop_coep = false
