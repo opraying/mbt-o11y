@@ -497,6 +497,7 @@ pub fn TimeSeriesStore::new(series? : Int32, max_points? : Int32) -> Self
 pub fn TimeSeriesStore::range_minmax(Self, Int32, Int32, Int32) -> (Double, Double, Int32, Int32)
 pub fn TimeSeriesStore::series_count(Self) -> Int32
 pub fn TimeSeriesStore::set_data(Self, Array[Double], Array[Array[Double]]) -> Unit
+pub fn TimeSeriesStore::set_data_owned(Self, Array[Double], Array[Array[Double]]) -> Unit
 pub fn TimeSeriesStore::trace(Self, Int32, Double, Double, Double, Double, Int32, span_gaps? : Bool) -> (Array[Double], Array[Double])
 pub fn TimeSeriesStore::upper_bound(Self, Double) -> Int32
 pub fn TimeSeriesStore::version(Self) -> Int32

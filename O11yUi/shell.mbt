@@ -1071,6 +1071,17 @@ pub fn item_rect(
 
 ///|
 /// Sparkline canvas (no input).
+pub fn[Msg, R] sparkline_bytes(
+  batch : Bytes,
+  width~ : Double = 96.0,
+  height~ : Double = 28.0,
+  id~ : String = "o11y-sparkline",
+) -> @Ui.ViewNode[Msg, R] {
+  o11y_canvas_node(batch, width, height, id~)
+}
+
+///|
+/// Sparkline canvas (no input).
 pub fn[Msg, R] sparkline(
   values : Array[Double],
   color : @color.Color,

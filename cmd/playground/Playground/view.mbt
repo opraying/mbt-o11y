@@ -13,22 +13,133 @@ type Ctx = @Ui.ViewCtx[Unit]
 let design : @TailwindTokens.DesignSystemSpec = @UiKitSkinCore.default_skin().design()
 
 ///|
+let light_theme : @O11y.ChartTheme = @O11y.ChartTheme::from_design(
+  design,
+  dark=false,
+)
+
+///|
+let dark_theme : @O11y.ChartTheme = @O11y.ChartTheme::from_design(
+  design,
+  dark=true,
+)
+
+///|
+fn make_palette(t : @O11y.ChartTheme, id : ChartId) -> Array[@color.Color] {
+  match id {
+    Traffic => [t.palette[0], t.series.errors]
+    Latency => [t.series.p50, t.series.p95, t.series.p99]
+    Cpu => t.palette
+    Walk => [t.palette[1]]
+  }
+}
+
+///|
+let light_pal_traffic : Array[@color.Color] = make_palette(light_theme, Traffic)
+
+///|
+let light_pal_latency : Array[@color.Color] = make_palette(light_theme, Latency)
+
+///|
+let light_pal_cpu : Array[@color.Color] = make_palette(light_theme, Cpu)
+
+///|
+let light_pal_walk : Array[@color.Color] = make_palette(light_theme, Walk)
+
+///|
+let dark_pal_traffic : Array[@color.Color] = make_palette(dark_theme, Traffic)
+
+///|
+let dark_pal_latency : Array[@color.Color] = make_palette(dark_theme, Latency)
+
+///|
+let dark_pal_cpu : Array[@color.Color] = make_palette(dark_theme, Cpu)
+
+///|
+let dark_pal_walk : Array[@color.Color] = make_palette(dark_theme, Walk)
+
+///|
+let light_theme_traffic : @O11y.ChartTheme = light_theme.with_palette(
+  light_pal_traffic,
+)
+
+///|
+let light_theme_latency : @O11y.ChartTheme = light_theme.with_palette(
+  light_pal_latency,
+)
+
+///|
+let light_theme_cpu : @O11y.ChartTheme = light_theme.with_palette(light_pal_cpu)
+
+///|
+let light_theme_walk : @O11y.ChartTheme = light_theme.with_palette(
+  light_pal_walk,
+)
+
+///|
+let dark_theme_traffic : @O11y.ChartTheme = dark_theme.with_palette(
+  dark_pal_traffic,
+)
+
+///|
+let dark_theme_latency : @O11y.ChartTheme = dark_theme.with_palette(
+  dark_pal_latency,
+)
+
+///|
+let dark_theme_cpu : @O11y.ChartTheme = dark_theme.with_palette(dark_pal_cpu)
+
+///|
+let dark_theme_walk : @O11y.ChartTheme = dark_theme.with_palette(dark_pal_walk)
+
+///|
 /// Chart colors come from the app skin's tokens, so the charts follow the
 /// same light / dark scheme as every other component on the page.
 fn theme(m : Playground) -> @O11y.ChartTheme {
-  @O11y.ChartTheme::from_design(design, dark=m.dark)
+  if m.dark {
+    dark_theme
+  } else {
+    light_theme
+  }
 }
 
 ///|
 /// Series colors per chart: semantic roles where the series has one
 /// (errors, percentiles), the categorical palette otherwise.
 fn palette(m : Playground, id : ChartId) -> Array[@color.Color] {
-  let t = theme(m)
-  match id {
-    Traffic => [t.palette[0], t.series.errors]
-    Latency => [t.series.p50, t.series.p95, t.series.p99]
-    Cpu => t.palette
-    Walk => [t.palette[1]]
+  if m.dark {
+    match id {
+      Traffic => dark_pal_traffic
+      Latency => dark_pal_latency
+      Cpu => dark_pal_cpu
+      Walk => dark_pal_walk
+    }
+  } else {
+    match id {
+      Traffic => light_pal_traffic
+      Latency => light_pal_latency
+      Cpu => light_pal_cpu
+      Walk => light_pal_walk
+    }
+  }
+}
+
+///|
+fn chart_theme(m : Playground, id : ChartId) -> @O11y.ChartTheme {
+  if m.dark {
+    match id {
+      Traffic => dark_theme_traffic
+      Latency => dark_theme_latency
+      Cpu => dark_theme_cpu
+      Walk => dark_theme_walk
+    }
+  } else {
+    match id {
+      Traffic => light_theme_traffic
+      Latency => light_theme_latency
+      Cpu => light_theme_cpu
+      Walk => light_theme_walk
+    }
   }
 }
 
@@ -134,7 +245,7 @@ fn chart(m : Playground, id : ChartId) -> Node {
     m.engine(id),
     width=m.chart_width(id),
     height=m.chart_height(),
-    theme=theme(m).with_palette(palette(m, id)),
+    theme=chart_theme(m, id),
     on_input=Some(fn(ev) { Some(ChartInput(id, ev)) }),
     id="chart-" + id.id(),
   )
@@ -150,7 +261,7 @@ pub fn chart_plot_batch(
   let w = m.chart_width(id)
   let h = m.chart_height()
   let rect = @O11yUi.time_series_plot_rect(w, h)
-  (w, h, m.engine(id).plot_batch(rect, theme(m).with_palette(palette(m, id))))
+  (w, h, m.engine(id).plot_batch(rect, chart_theme(m, id)))
 }
 
 ///|
@@ -242,20 +353,21 @@ fn metrics_page(m : Playground) -> Node {
     cpu_sum / s.cpu.length().to_double()
   }
   let t = theme(m)
+  let lat_pal = palette(m, Latency)
   let spark = fn(
-    values : Array[Double],
+    memo : @O11y.BatchMemo[(Int32, Bool)],
+    store : @O11y.TimeSeriesStore,
+    series : Int32,
     c : @color.Color,
     id : String,
   ) -> Node? {
     // No room for a sparkline in a half-width card on a phone.
     guard !m.compact() else { None }
     Some(
-      @O11yUi.sparkline(
-        values,
-        c,
+      @O11yUi.sparkline_bytes(
+        m.spark_batch(memo, store, series, c),
         width=110.0,
         height=30.0,
-        min=Some(0.0),
         id="spark-" + id,
       ),
     )
@@ -267,7 +379,7 @@ fn metrics_page(m : Playground) -> Node {
       "",
       false,
       "stat-rate",
-      spark=spark(m.recent(m.traffic, 0), t.palette[0], "rate"),
+      spark=spark(m.spark_rate, m.traffic, 0, t.palette[0], "rate"),
     ),
     stat(
       "Error rate",
@@ -275,7 +387,7 @@ fn metrics_page(m : Playground) -> Node {
       @O11y.format_value(s.errors, unit="reqps"),
       error_rate > 0.01,
       "stat-errors",
-      spark=spark(m.recent(m.traffic, 1), t.error, "errors"),
+      spark=spark(m.spark_errors, m.traffic, 1, t.error, "errors"),
     ),
     stat(
       "p99 latency",
@@ -284,8 +396,10 @@ fn metrics_page(m : Playground) -> Node {
       s.p99 > SLO_MS,
       "stat-p99",
       spark=spark(
-        m.recent(m.latency, 2),
-        palette(m, Latency)[2 % palette(m, Latency).length()],
+        m.spark_p99,
+        m.latency,
+        2,
+        lat_pal[2 % lat_pal.length()],
         "p99",
       ),
     ),
@@ -295,7 +409,13 @@ fn metrics_page(m : Playground) -> Node {
       "max " + fixed(cpu_max, 0) + "%",
       false,
       "stat-cpu",
-      spark=spark(m.recent(m.cpu, 0), t.palette[1 % t.palette.length()], "cpu"),
+      spark=spark(
+        m.spark_cpu,
+        m.cpu,
+        0,
+        t.palette[1 % t.palette.length()],
+        "cpu",
+      ),
     ),
   ]
   let stats = if m.compact() {

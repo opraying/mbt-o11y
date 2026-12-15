@@ -26,22 +26,43 @@ fn token(
 /// Theme from `spec`'s `dark` or light token map; tokens the design does
 /// not define fall back to `ChartTheme::dark()` / `default()`. The plot
 /// background is transparent (charts sit on their card).
+let design_default_base : ChartTheme = ChartTheme::default()
+
+///|
+let design_dark_base : ChartTheme = ChartTheme::dark()
+
+///|
+let design_chart_tokens : Array[String] = [
+  "chart-1", "chart-2", "chart-3", "chart-5", "warning", "chart-4",
+]
+
+///|
+fn is_distinct_color(palette : Array[@color.Color], c : @color.Color) -> Bool {
+  for p in palette {
+    if color_distance(p, c) < 90.0 {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// Theme from `spec`'s `dark` or light token map; tokens the design does
+/// not define fall back to `ChartTheme::dark()` / `default()`. The plot
+/// background is transparent (charts sit on their card).
 pub fn ChartTheme::from_design(
   spec : @tokens.DesignSystemSpec,
   dark~ : Bool = false,
 ) -> ChartTheme {
-  let base = if dark { ChartTheme::dark() } else { ChartTheme::default() }
+  let base = if dark { design_dark_base } else { design_default_base }
   let fg = token(spec, "foreground", dark, base.text)
   // Categorical colors must read as different series: skip near-duplicates.
-  let palette : Array[@color.Color] = []
-  let distinct = fn(c : @color.Color) {
-    palette.iter().all(fn(p) { color_distance(p, c) >= 90.0 })
-  }
-  for name in ["chart-1", "chart-2", "chart-3", "chart-5", "warning", "chart-4"] {
+  let palette : Array[@color.Color] = Array(capacity=8)
+  for name in design_chart_tokens {
     match spec.resolve_color(name, dark~) {
       Some(v) => {
         let c = @color.Color::from_packed(v)
-        if distinct(c) {
+        if is_distinct_color(palette, c) {
           palette.push(c)
         }
       }
@@ -53,11 +74,14 @@ pub fn ChartTheme::from_design(
     if palette.length() >= 8 {
       break
     }
-    if distinct(c) {
+    if is_distinct_color(palette, c) {
       palette.push(c)
     }
   }
   let card = token(spec, "card", dark, base.background)
+  let destr = spec.resolve_color("destructive", dark~)
+  let warn = spec.resolve_color("warning", dark~)
+  let chart1 = spec.resolve_color("chart-1", dark~)
   {
     background: card.with_alpha(0.0),
     text: fg,
@@ -65,16 +89,31 @@ pub fn ChartTheme::from_design(
     grid: fg.with_alpha(0.14),
     cursor: fg,
     selection: token(spec, "primary", dark, base.selection),
-    error: token(spec, "destructive", dark, base.error),
+    error: match destr {
+      Some(v) => @color.Color::from_packed(v)
+      None => base.error
+    },
     surface: token(spec, "popover", dark, base.surface),
     border: token(spec, "border", dark, base.border),
     palette,
     series: {
       p50: token(spec, "info", dark, base.series.p50),
-      p95: token(spec, "warning", dark, base.series.p95),
-      p99: token(spec, "destructive", dark, base.series.p99),
-      errors: token(spec, "destructive", dark, base.series.errors),
-      throughput: token(spec, "chart-1", dark, base.series.throughput),
+      p95: match warn {
+        Some(v) => @color.Color::from_packed(v)
+        None => base.series.p95
+      },
+      p99: match destr {
+        Some(v) => @color.Color::from_packed(v)
+        None => base.series.p99
+      },
+      errors: match destr {
+        Some(v) => @color.Color::from_packed(v)
+        None => base.series.errors
+      },
+      throughput: match chart1 {
+        Some(v) => @color.Color::from_packed(v)
+        None => base.series.throughput
+      },
       ok: token(spec, "success", dark, base.series.ok),
     },
   }

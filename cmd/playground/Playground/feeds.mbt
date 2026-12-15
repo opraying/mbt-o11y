@@ -780,25 +780,45 @@ pub fn random_walk(
   let mean = 100.0
   let day = 86400000.0
   let tau = 2.0 * @math.PI
+  let inv_day_tau = tau / day
+  let mut phase = start % day
+  if phase < 0.0 {
+    phase = phase + day
+  }
+  let step_phase = step_ms % day
+  let use_phase = step_ms >= 0.0
   let mut rnd = (seed * 7919).reinterpret_as_uint()
   if rnd == 0U {
     rnd = 1U
-  }
-  let draw = fn() {
-    rnd = rnd ^ (rnd << 13)
-    rnd = rnd ^ (rnd >> 17)
-    rnd = rnd ^ (rnd << 5)
-    rnd.to_double() / 4294967296.0
   }
   let mut level = mean
   for i in 0..<n {
     let x = start + i.to_double() * step_ms
     xs[i] = x
-    let a = draw()
-    let b = draw()
-    let c = draw()
+    rnd = rnd ^ (rnd << 13)
+    rnd = rnd ^ (rnd >> 17)
+    rnd = rnd ^ (rnd << 5)
+    let a = rnd.to_double() / 4294967296.0
+    rnd = rnd ^ (rnd << 13)
+    rnd = rnd ^ (rnd >> 17)
+    rnd = rnd ^ (rnd << 5)
+    let b = rnd.to_double() / 4294967296.0
+    rnd = rnd ^ (rnd << 13)
+    rnd = rnd ^ (rnd >> 17)
+    rnd = rnd ^ (rnd << 5)
+    let c = rnd.to_double() / 4294967296.0
     level = level + (a + b - 1.0) * 1.2 + (mean - level) * 0.001
-    ys[i] = level + @math.sin(x % day / day * tau) * 25.0 + (c - 0.5) * 8.0
+    let angle = if use_phase {
+      let p = phase
+      phase = phase + step_phase
+      if phase >= day {
+        phase = phase - day
+      }
+      p * inv_day_tau
+    } else {
+      x % day * inv_day_tau
+    }
+    ys[i] = level + @math.sin(angle) * 25.0 + (c - 0.5) * 8.0
   }
   // Incidents: a few one-sample spikes and a dropout.
   let r = Rng::new(seed + 17)

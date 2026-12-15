@@ -166,6 +166,10 @@ pub struct Playground {
   traffic_chart : @O11y.ChartEngine
   latency_chart : @O11y.ChartEngine
   cpu_chart : @O11y.ChartEngine
+  priv spark_rate : @O11y.BatchMemo[(Int32, Bool)]
+  priv spark_errors : @O11y.BatchMemo[(Int32, Bool)]
+  priv spark_p99 : @O11y.BatchMemo[(Int32, Bool)]
+  priv spark_cpu : @O11y.BatchMemo[(Int32, Bool)]
   heat : @O11y.HeatmapStore
   priv latencies : RequestLatencies
   mut latency_heatmap : Bool
@@ -274,6 +278,10 @@ pub fn Playground::new(
     traffic_chart,
     latency_chart,
     cpu_chart,
+    spark_rate: @O11y.BatchMemo::new(),
+    spark_errors: @O11y.BatchMemo::new(),
+    spark_p99: @O11y.BatchMemo::new(),
+    spark_cpu: @O11y.BatchMemo::new(),
     heat: @O11y.HeatmapStore::new(
       step_ms=1000.0,
       min=5.0,
@@ -456,24 +464,24 @@ pub fn Playground::open_trace(self : Playground, id : String) -> Unit {
   self.collapsed = []
   let model = @O11y.TraceModel::from_spans(spans)
   self.waterfall.set_model(model)
-  let mut worst : @O11y.WaterfallRow? = None
-  for row in model.rows() {
-    if row.is_error {
-      match worst {
-        Some(w) if w.depth >= row.depth => ()
-        _ => worst = Some(row)
+  let mut worst_idx = -1
+  let mut worst_depth = -1
+  let mut worst_id : String? = None
+  let n_rows = model.row_count()
+  for i in 0..<n_rows {
+    match model.row(i) {
+      Some(row) if row.is_error && row.depth > worst_depth => {
+        worst_idx = i
+        worst_depth = row.depth
+        worst_id = Some(row.span_id)
       }
+      _ => ()
     }
   }
-  self.span_id = worst.map(fn(r) { r.span_id })
+  self.span_id = worst_id
   // Long traces open scrolled to that span.
-  match self.span_id {
-    Some(sid) =>
-      match model.row_index(sid) {
-        Some(i) => self.waterfall.reveal_row(i)
-        None => ()
-      }
-    None => ()
+  if worst_idx >= 0 {
+    self.waterfall.reveal_row(worst_idx)
   }
 }
 
@@ -482,8 +490,9 @@ pub fn Playground::load_walk(self : Playground, n : Int32) -> Unit {
   if n == self.walk_size || n <= 0 {
     return
   }
+  self.walk.clear()
   let (xs, ys) = random_walk(n, end_ms=self.start_ms, step_ms=1000.0, seed=1)
-  self.walk.set_data(xs, [ys])
+  self.walk.set_data_owned(xs, [ys])
   self.walk_chart.reset()
   self.walk_size = n
 }
@@ -611,13 +620,31 @@ pub fn Playground::recent(
   s : Int32,
 ) -> Array[Double] {
   let n = store.length()
-  let out : Array[Double] = []
+  let out : Array[Double] = Array(capacity=64)
   let mut i = (n - 1200).max(0)
   while i < n {
     out.push(store.y(s, i))
     i = i + 20
   }
   out
+}
+
+///|
+fn Playground::spark_batch(
+  self : Playground,
+  memo : @O11y.BatchMemo[(Int32, Bool)],
+  store : @O11y.TimeSeriesStore,
+  series : Int32,
+  color : @color.Color,
+) -> Bytes {
+  memo.get((store.version(), self.dark), fn() {
+    @O11y.render_sparkline(
+      self.recent(store, series),
+      { x: 1.0, y: 1.0, w: 108.0, h: 28.0, },
+      color,
+      min=Some(0.0),
+    ).to_bytes()
+  })
 }
 
 ///|
@@ -671,7 +698,10 @@ pub fn Playground::toggle_span(self : Playground, id : String) -> Unit {
 /// only then, since every delivered message re-renders the view.
 pub fn Playground::wants_frame(self : Playground) -> Bool {
   self.was_animating ||
-  self.all_engines().iter().any(fn(e) { e.is_animating() })
+  self.traffic_chart.is_animating() ||
+  self.latency_chart.is_animating() ||
+  self.cpu_chart.is_animating() ||
+  self.walk_chart.is_animating()
 }
 
 ///|
@@ -698,10 +728,17 @@ fn Playground::apply(self : Playground, msg : Msg) -> Bool {
     }
     Frame(now) => {
       let mut animating = false
-      for e in self.all_engines() {
-        if e.advance(now) {
-          animating = true
-        }
+      if self.traffic_chart.advance(now) {
+        animating = true
+      }
+      if self.latency_chart.advance(now) {
+        animating = true
+      }
+      if self.cpu_chart.advance(now) {
+        animating = true
+      }
+      if self.walk_chart.advance(now) {
+        animating = true
       }
       // Render while a transition runs, plus the frame that lands it. A
       // gesture that already re-rendered since the last frame showed this

@@ -30,9 +30,11 @@ fn is_finite_num(v : Double) -> Bool {
 
 ///|
 fn[T] copy_range(src : Array[T], lo : Int32, hi : Int32) -> Array[T] {
-  let out : Array[T] = []
-  let mut i = lo.max(0)
+  let start = lo.max(0)
   let end = hi.min(src.length())
+  let len = (end - start).max(0)
+  let out : Array[T] = Array(capacity=len)
+  let mut i = start
   while i < end {
     out.push(src[i])
     i = i + 1
@@ -137,32 +139,32 @@ fn TimeSeriesStore::store_rebuild_pyramid(self : TimeSeriesStore) -> Unit {
     levels = 1
   }
   self.levels = levels
-  self.mins = []
-  self.maxs = []
-  self.mini = []
-  self.maxi = []
+  self.mins = Array(capacity=sc)
+  self.maxs = Array(capacity=sc)
+  self.mini = Array(capacity=sc)
+  self.maxi = Array(capacity=sc)
   let mut s = 0
   while s < sc {
-    let smins : Array[Array[Double]] = []
-    let smaxs : Array[Array[Double]] = []
-    let smini : Array[Array[Int32]] = []
-    let smaxi : Array[Array[Int32]] = []
+    let smins : Array[Array[Double]] = Array(capacity=levels)
+    let smaxs : Array[Array[Double]] = Array(capacity=levels)
+    let smini : Array[Array[Int32]] = Array(capacity=levels)
+    let smaxi : Array[Array[Int32]] = Array(capacity=levels)
     let col = self.ys[s]
     let mut lv = 0
     while lv < levels {
       let bs = pyr_block_size(lv)
       let nb = (n + bs - 1) / bs
-      let bmins : Array[Double] = []
-      let bmaxs : Array[Double] = []
-      let bmini : Array[Int32] = []
-      let bmaxi : Array[Int32] = []
-      let mut b = 0
-      while b < nb {
-        let mut mn = @double.infinity
-        let mut mx = @double.neg_infinity
-        let mut mni = -1
-        let mut mxi = -1
-        if lv == 0 {
+      let bmins : Array[Double] = Array(capacity=nb)
+      let bmaxs : Array[Double] = Array(capacity=nb)
+      let bmini : Array[Int32] = Array(capacity=nb)
+      let bmaxi : Array[Int32] = Array(capacity=nb)
+      if lv == 0 {
+        let mut b = 0
+        while b < nb {
+          let mut mn = @double.infinity
+          let mut mx = @double.neg_infinity
+          let mut mni = -1
+          let mut mxi = -1
           let lo = b * bs
           let hi = (lo + bs).min(n)
           let mut i = lo
@@ -180,30 +182,48 @@ fn TimeSeriesStore::store_rebuild_pyramid(self : TimeSeriesStore) -> Unit {
             }
             i = i + 1
           }
-        } else {
+          bmins.push(mn)
+          bmaxs.push(mx)
+          bmini.push(mni)
+          bmaxi.push(mxi)
+          b = b + 1
+        }
+      } else {
+        let prev_mins = smins[lv - 1]
+        let prev_maxs = smaxs[lv - 1]
+        let prev_mini = smini[lv - 1]
+        let prev_maxi = smaxi[lv - 1]
+        let prev_len = prev_mins.length()
+        let mut b = 0
+        while b < nb {
+          let mut mn = @double.infinity
+          let mut mx = @double.neg_infinity
+          let mut mni = -1
+          let mut mxi = -1
+          let pb0 = b * PYR_FAN
           let mut k = 0
           while k < PYR_FAN {
-            let pb = b * PYR_FAN + k
-            if pb < smins[lv - 1].length() {
-              let pmn = smins[lv - 1][pb]
-              let pmx = smaxs[lv - 1][pb]
+            let pb = pb0 + k
+            if pb < prev_len {
+              let pmn = prev_mins[pb]
+              let pmx = prev_maxs[pb]
               if is_finite_num(pmn) && pmn < mn {
                 mn = pmn
-                mni = smini[lv - 1][pb]
+                mni = prev_mini[pb]
               }
               if is_finite_num(pmx) && pmx > mx {
                 mx = pmx
-                mxi = smaxi[lv - 1][pb]
+                mxi = prev_maxi[pb]
               }
             }
             k = k + 1
           }
+          bmins.push(mn)
+          bmaxs.push(mx)
+          bmini.push(mni)
+          bmaxi.push(mxi)
+          b = b + 1
         }
-        bmins.push(mn)
-        bmaxs.push(mx)
-        bmini.push(mni)
-        bmaxi.push(mxi)
-        b = b + 1
       }
       smins.push(bmins)
       smaxs.push(bmaxs)
@@ -338,33 +358,126 @@ pub fn TimeSeriesStore::set_data(
   xs : Array[Double],
   ys : Array[Array[Double]],
 ) -> Unit {
-  let mut src_xs = xs
-  let mut src_ys = ys
-  if self.max_points > 0 && xs.length() > self.max_points {
-    let skip = xs.length() - self.max_points
-    src_xs = copy_range(xs, skip, xs.length())
-    src_ys = []
-    for col in ys {
-      if col.length() > skip {
-        src_ys.push(copy_range(col, skip, col.length()))
-      } else {
-        src_ys.push([])
+  let sc = self.ys.length()
+  // Release old arrays & pyramid first so large buffers don't double up peak RSS.
+  self.xs = []
+  self.mins = []
+  self.maxs = []
+  self.mini = []
+  self.maxi = []
+  self.levels = 0
+  let mut clr_s = 0
+  while clr_s < sc {
+    self.ys[clr_s] = []
+    clr_s = clr_s + 1
+  }
+  let raw_n = xs.length()
+  let skip = if self.max_points > 0 && raw_n > self.max_points {
+    raw_n - self.max_points
+  } else {
+    0
+  }
+  let n = raw_n - skip
+  self.xs = copy_range(xs, skip, raw_n)
+  let nan = 0.0 / 0.0
+  let mut s = 0
+  while s < sc {
+    let col : Array[Double] = Array(capacity=n)
+    if s < ys.length() {
+      let src_col = ys[s]
+      let src_end = src_col.length().min(raw_n)
+      let mut i = skip
+      while i < src_end {
+        col.push(src_col[i])
+        i = i + 1
       }
     }
-  }
-  self.xs = copy_range(src_xs, 0, src_xs.length())
-  let mut s = 0
-  while s < self.ys.length() {
-    let col : Array[Double] = if s < src_ys.length() {
-      copy_range(src_ys[s], 0, src_ys[s].length())
-    } else {
-      []
-    }
-    while col.length() < self.xs.length() {
-      col.push(0.0 / 0.0)
+    while col.length() < n {
+      col.push(nan)
     }
     self.ys[s] = col
     s = s + 1
+  }
+  self.head = 0
+  self.store_rebuild_pyramid()
+  self.ver = self.ver + 1
+  self.gen = self.gen + 1
+}
+
+///|
+/// Replace all data taking ownership of `xs` and `ys` without copying when no
+/// `max_points` trim is needed. Callers must not retain or mutate `xs` or any
+/// column in `ys` afterward (shorter/longer columns may be padded/truncated in
+/// place, and external mutations would corrupt the pyramid and caches).
+pub fn TimeSeriesStore::set_data_owned(
+  self : TimeSeriesStore,
+  xs : Array[Double],
+  ys : Array[Array[Double]],
+) -> Unit {
+  let sc = self.ys.length()
+  self.xs = []
+  self.mins = []
+  self.maxs = []
+  self.mini = []
+  self.maxi = []
+  self.levels = 0
+  let mut clr_s = 0
+  while clr_s < sc {
+    self.ys[clr_s] = []
+    clr_s = clr_s + 1
+  }
+  let raw_n = xs.length()
+  let nan = 0.0 / 0.0
+  if self.max_points > 0 && raw_n > self.max_points {
+    let skip = raw_n - self.max_points
+    let n = self.max_points
+    self.xs = copy_range(xs, skip, raw_n)
+    let mut s = 0
+    while s < sc {
+      let col : Array[Double] = Array(capacity=n)
+      if s < ys.length() {
+        let src_col = ys[s]
+        let src_end = src_col.length().min(raw_n)
+        let mut i = skip
+        while i < src_end {
+          col.push(src_col[i])
+          i = i + 1
+        }
+      }
+      while col.length() < n {
+        col.push(nan)
+      }
+      self.ys[s] = col
+      s = s + 1
+    }
+  } else {
+    self.xs = xs
+    let mut s = 0
+    while s < sc {
+      if s < ys.length() {
+        let mut col = ys[s]
+        let mut aliased = physical_equal(col, self.xs)
+        let mut prev = 0
+        while !aliased && prev < s {
+          if physical_equal(col, self.ys[prev]) {
+            aliased = true
+          }
+          prev = prev + 1
+        }
+        if aliased {
+          col = copy_range(col, 0, col.length().min(raw_n))
+        } else if col.length() > raw_n {
+          col.truncate(raw_n)
+        }
+        while col.length() < raw_n {
+          col.push(nan)
+        }
+        self.ys[s] = col
+      } else {
+        self.ys[s] = Array::make(raw_n, nan)
+      }
+      s = s + 1
+    }
   }
   self.head = 0
   self.store_rebuild_pyramid()
@@ -576,6 +689,10 @@ fn TimeSeriesStore::minmax_phys(
   }
   let col = self.ys[s]
   let levels = if s < self.mins.length() { self.levels } else { 0 }
+  let mins_s = if levels > 0 { self.mins[s] } else { [] }
+  let maxs_s = if levels > 0 { self.maxs[s] } else { [] }
+  let mini_s = if levels > 0 { self.mini[s] } else { [] }
+  let maxi_s = if levels > 0 { self.maxi[s] } else { [] }
   // Greedy cover: at each position take the largest aligned pyramid block
   // that still fits in the range, else one raw sample. At most 7 raw
   // samples and 7 blocks per level on each side, so the cost is
@@ -610,17 +727,17 @@ fn TimeSeriesStore::minmax_phys(
     } else {
       let bs = pyr_block_size(lv)
       let blk = i >> (PYR_FAN_BITS * (lv + 1))
-      let lmins = self.mins[s][lv]
+      let lmins = mins_s[lv]
       if blk < lmins.length() {
         let pmn = lmins[blk]
         if pmn - pmn == 0.0 && pmn < mn {
           mn = pmn
-          mni = self.mini[s][lv][blk]
+          mni = mini_s[lv][blk]
         }
-        let pmx = self.maxs[s][lv][blk]
+        let pmx = maxs_s[lv][blk]
         if pmx - pmx == 0.0 && pmx > mx {
           mx = pmx
-          mxi = self.maxi[s][lv][blk]
+          mxi = maxi_s[lv][blk]
         }
       }
       i = i + bs
@@ -681,22 +798,15 @@ pub fn TimeSeriesStore::trace(
   width_px : Int32,
   span_gaps~ : Bool = false,
 ) -> (Array[Double], Array[Double]) {
-  let out_x : Array[Double] = []
-  let out_y : Array[Double] = []
   let n = self.xs.length()
   if n - self.head == 0 || s < 0 || s >= self.ys.length() || width_px <= 0 {
-    return (out_x, out_y)
+    return ([], [])
   }
   let span_x = x1 - x0
   let span_y = y1 - y0
   if span_x <= 0.0 || span_y <= 0.0 {
-    return (out_x, out_y)
+    return ([], [])
   }
-  let nan = 0.0 / 0.0
-  let col = self.ys[s]
-  let xs = self.xs
-  let fx_of = fn(i : Int32) -> Double { (xs[i] - x0) / span_x }
-  let fy_of = fn(v : Double) -> Double { (v - y0) / span_y }
   let mut i0 = self.lb_phys(x0)
   if i0 > self.head {
     i0 = i0 - 1
@@ -708,25 +818,24 @@ pub fn TimeSeriesStore::trace(
   i0 = i0.max(self.head)
   i1 = i1.min(n)
   if i0 >= i1 {
-    return (out_x, out_y)
+    return ([], [])
   }
-  let emit_idx = fn(idx : Int32) -> Unit {
-    let v = col[idx]
-    if is_finite_num(v) {
-      out_x.push(fx_of(idx))
-      out_y.push(fy_of(v))
-    }
-  }
+  let est_cap = (i1 - i0).min(width_px * 4 + 4)
+  let out_x : Array[Double] = Array(capacity=est_cap)
+  let out_y : Array[Double] = Array(capacity=est_cap)
+  let nan = 0.0 / 0.0
+  let col = self.ys[s]
+  let xs = self.xs
   if i1 - i0 <= width_px * 2 {
     // Sparse: pass through (NaN preserved as gap separators).
     let mut i = i0
     while i < i1 {
       let v = col[i]
       if is_finite_num(v) {
-        out_x.push(fx_of(i))
-        out_y.push(fy_of(v))
+        out_x.push((xs[i] - x0) / span_x)
+        out_y.push((v - y0) / span_y)
       } else if !span_gaps {
-        out_x.push(fx_of(i))
+        out_x.push((xs[i] - x0) / span_x)
         out_y.push(nan)
       }
       i = i + 1
@@ -734,34 +843,44 @@ pub fn TimeSeriesStore::trace(
     return (out_x, out_y)
   }
   // Dense: one M4 step per pixel column. Walk columns left to right,
-  // advancing a sample pointer so each column's index range is contiguous.
+  // advancing a sample pointer via galloping search so uniform/dense series
+  // touch very few cache lines per column.
+  let wpx_d = width_px.to_double()
   let mut lo = i0
   let mut last_emitted_idx = -1
   let mut c = 0
   let mut prev_was_gap = false
   let cand : FixedArray[Int32] = FixedArray::make(4, 0)
   while c < width_px {
-    let col_x0 = x0 + span_x * c.to_double() / width_px.to_double()
-    let col_x1 = x0 + span_x * (c + 1).to_double() / width_px.to_double()
-    // Columns advance monotonically: search only [lo, i1).
-    let mut hi = {
+    let col_x0 = x0 + span_x * c.to_double() / wpx_d
+    let col_x1 = x0 + span_x * (c + 1).to_double() / wpx_d
+    let hi = if c == width_px - 1 {
+      i1
+    } else if lo >= i1 || !(xs[lo] < col_x1) {
+      lo
+    } else {
+      let mut step = ((i1 - lo) / (width_px - c)).max(1)
       let mut l = lo
-      let mut h = i1
-      while l < h {
-        let mid = (l + h) / 2
+      let mut r = if step >= i1 - lo { i1 } else { lo + step }
+      while r < i1 && xs[r] < col_x1 {
+        l = r
+        let rem = i1 - l
+        if step >= rem - step {
+          r = i1
+        } else {
+          step = step * 2
+          r = l + step
+        }
+      }
+      while l < r {
+        let mid = l + (r - l) / 2
         if xs[mid] < col_x1 {
           l = mid + 1
         } else {
-          h = mid
+          r = mid
         }
       }
       l
-    }
-    if hi < i1 {
-      hi = hi.min(i1)
-    }
-    if c == width_px - 1 {
-      hi = i1
     }
     // Include the sample straddling the left edge for continuity.
     let seg_lo = if c == 0 { lo } else { (lo - 1).max(i0) }
@@ -795,12 +914,13 @@ pub fn TimeSeriesStore::trace(
         let mut k = 0
         while k < 4 {
           let idx = cand[k]
-          if idx >= seg_lo &&
-            idx < hi &&
-            idx != last_emitted_idx &&
-            is_finite_num(col[idx]) {
-            emit_idx(idx)
-            last_emitted_idx = idx
+          if idx >= seg_lo && idx < hi && idx != last_emitted_idx {
+            let v = col[idx]
+            if is_finite_num(v) {
+              out_x.push((xs[idx] - x0) / span_x)
+              out_y.push((v - y0) / span_y)
+              last_emitted_idx = idx
+            }
           }
           k = k + 1
         }
@@ -808,9 +928,6 @@ pub fn TimeSeriesStore::trace(
     }
     lo = hi.max(lo)
     if hi >= i1 && c < width_px - 1 {
-      // Remaining columns are beyond the data; still need trailing gap
-      // handling only when span_gaps is false and data ended mid-view.
-      // Break: nothing more to draw.
       break
     }
     c = c + 1

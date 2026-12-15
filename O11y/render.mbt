@@ -188,7 +188,7 @@ fn stroke_rules(
   if segs.is_empty() {
     return
   }
-  let path : Array[@UiCanvas.PathVerb] = []
+  let path : Array[@UiCanvas.PathVerb] = Array(capacity=segs.length() * 2)
   for s in segs {
     path.push(MoveTo(s.0, s.1))
     path.push(LineTo(s.2, s.3))
@@ -549,7 +549,9 @@ pub fn emit_plot(
     .ticks((rect.h / 44.0).floor().to_int().max(2).min(6))
     .map(fn(tk) { { ..tk, label: format_value(tk.value, unit=engine.unit()), } })
   // Grid: dotted hairlines at the y ticks, a solid baseline.
-  let rules : Array[(Double, Double, Double, Double)] = []
+  let rules : Array[(Double, Double, Double, Double)] = Array(
+    capacity=y_ticks.length(),
+  )
   for tk in y_ticks {
     if tk.at > 0.002 && tk.at <= 1.0 {
       let gy = rect.plot_y(tk.at).round() + 0.5
@@ -869,6 +871,9 @@ pub fn emit_overlay(
   theme~ : ChartTheme = ChartTheme::default(),
   tooltip~ : Bool = true,
 ) -> Unit {
+  if engine.selection_fracs() is None && engine.cursor_frac() is None {
+    return
+  }
   let (y0, y1) = engine.y_range()
   out.save()
   out.clip_rect(rect.x - 1.0, rect.y - 1.0, rect.w + 2.0, rect.h + 2.0)

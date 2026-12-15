@@ -56,28 +56,30 @@ pub struct TraceModel {
 fn waterfall_dfs(
   idx : Int32,
   depth : Int32,
-  lines : Array[Bool],
+  lines_stack : Array[Bool],
   spans : Array[Span],
-  children : Array[Array[Int32]],
+  first_child : FixedArray[Int32],
+  next_sibling : FixedArray[Int32],
+  child_count : FixedArray[Int32],
   critical : Array[Bool],
-  collapsed : Array[String],
+  collapsed_set : Map[String, Bool]?,
   rows : Array[WaterfallRow],
 ) -> Unit {
   let sp = spans[idx]
   let mut child_sum = 0.0
-  for ci2 in children[idx] {
-    child_sum = child_sum + spans[ci2].duration_ms.max(0.0)
+  let mut ch = first_child[idx]
+  while ch >= 0 {
+    child_sum = child_sum + spans[ch].duration_ms.max(0.0)
+    ch = next_sibling[ch]
   }
   rows.push({
     span_id: sp.span_id,
     trace_id: sp.trace_id,
-    has_children: children[idx].length() > 0,
-    ancestor_lines: {
-      let cp : Array[Bool] = []
-      for b in lines {
-        cp.push(b)
-      }
-      cp
+    has_children: child_count[idx] > 0,
+    ancestor_lines: if lines_stack.is_empty() {
+      []
+    } else {
+      lines_stack.copy()
     },
     name: sp.name,
     service: sp.service,
@@ -87,36 +89,34 @@ fn waterfall_dfs(
     self_ms: (sp.duration_ms.max(0.0) - child_sum).max(0.0),
     is_error: sp.is_error,
     on_critical_path: critical[idx],
-    events: {
-      let evs : Array[SpanEvent] = []
-      for e in sp.events {
-        evs.push(e)
-      }
-      evs
+    events: if sp.events.is_empty() {
+      []
+    } else {
+      sp.events.copy()
     },
   })
-  if collapsed.contains(sp.span_id) {
-    return
+  match collapsed_set {
+    Some(set) => if set.contains(sp.span_id) { return }
+    None => ()
   }
-  let kids = children[idx]
-  let mut ci = 0
-  while ci < kids.length() {
-    let child_lines : Array[Bool] = []
-    for b in lines {
-      child_lines.push(b)
-    }
-    child_lines.push(ci + 1 < kids.length())
+  ch = first_child[idx]
+  while ch >= 0 {
+    let nxt = next_sibling[ch]
+    lines_stack.push(nxt >= 0)
     waterfall_dfs(
-      kids[ci],
+      ch,
       depth + 1,
-      child_lines,
+      lines_stack,
       spans,
-      children,
+      first_child,
+      next_sibling,
+      child_count,
       critical,
-      collapsed,
+      collapsed_set,
       rows,
     )
-    ci = ci + 1
+    ignore(lines_stack.pop())
+    ch = nxt
   }
 }
 
@@ -125,31 +125,27 @@ pub fn TraceModel::from_spans(
   spans : Array[Span],
   collapsed~ : Array[String] = [],
 ) -> TraceModel {
-  // Index children by parent id; roots are spans whose parent is missing.
-  let by_id : Map[String, Int32] = Map([])
-  let idx_of = fn(id : String) -> Int32 {
-    match by_id.get(id) {
-      Some(i) => i
-      None => -1
-    }
+  let n = spans.length()
+  if n == 0 {
+    return { rows: [], start_ms: 0.0, end_ms: 0.0, }
   }
+  // Index children by parent id; roots are spans whose parent is missing.
+  let by_id : Map[String, Int32] = Map([], capacity=n)
   let mut i = 0
-  while i < spans.length() {
+  while i < n {
     by_id.set(spans[i].span_id, i)
     i = i + 1
   }
-  let children : Array[Array[Int32]] = []
-  let mut init_i = 0
-  while init_i < spans.length() {
-    children.push([])
-    init_i = init_i + 1
-  }
+  let first_child : FixedArray[Int32] = FixedArray::make(n, -1)
+  let last_child : FixedArray[Int32] = FixedArray::make(n, -1)
+  let next_sibling : FixedArray[Int32] = FixedArray::make(n, -1)
+  let child_count : FixedArray[Int32] = FixedArray::make(n, 0)
   let roots : Array[Int32] = []
   let mut s0 = 0.0
   let mut s1 = 0.0
   let mut any = false
   let mut i2 = 0
-  while i2 < spans.length() {
+  while i2 < n {
     let sp = spans[i2]
     if !any {
       s0 = sp.start_ms
@@ -166,9 +162,19 @@ pub fn TraceModel::from_spans(
     }
     match sp.parent_id {
       Some(pid) => {
-        let pi = idx_of(pid)
+        let pi = match by_id.get(pid) {
+          Some(idx) => idx
+          None => -1
+        }
         if pi >= 0 && pi != i2 {
-          children[pi].push(i2)
+          let prev_last = last_child[pi]
+          if prev_last < 0 {
+            first_child[pi] = i2
+          } else {
+            next_sibling[prev_last] = i2
+          }
+          last_child[pi] = i2
+          child_count[pi] = child_count[pi] + 1
         } else {
           roots.push(i2)
         }
@@ -177,28 +183,41 @@ pub fn TraceModel::from_spans(
     }
     i2 = i2 + 1
   }
-  // Children ordered by start time within each parent (stable for ties).
-  let sort_children = fn(list : Array[Int32]) -> Unit {
-    let mut a = 1
-    while a < list.length() {
-      let mut b = a
-      while b > 0 && spans[list[b - 1]].start_ms > spans[list[b]].start_ms {
-        let tmp = list[b - 1]
-        list[b - 1] = list[b]
-        list[b] = tmp
-        b = b - 1
+  // Children ordered by start time within each parent (stable via index tie-break).
+  let scratch : Array[Int32] = Array(capacity=64)
+  let mut u = 0
+  while u < n {
+    let cnt = child_count[u]
+    if cnt > 1 {
+      scratch.clear()
+      let mut ch = first_child[u]
+      while ch >= 0 {
+        scratch.push(ch)
+        ch = next_sibling[ch]
       }
-      a = a + 1
+      scratch.sort_by(fn(a, b) {
+        let cmp = spans[a].start_ms.compare(spans[b].start_ms)
+        if cmp != 0 {
+          cmp
+        } else {
+          a.compare(b)
+        }
+      })
+      first_child[u] = scratch[0]
+      let mut k = 0
+      while k + 1 < cnt {
+        next_sibling[scratch[k]] = scratch[k + 1]
+        k = k + 1
+      }
+      let tail = scratch[cnt - 1]
+      next_sibling[tail] = -1
+      last_child[u] = tail
     }
-  }
-  let mut ci = 0
-  while ci < children.length() {
-    sort_children(children[ci])
-    ci = ci + 1
+    u = u + 1
   }
   // Critical path: from the longest root, greedily follow the
   // longest-duration child (MVP approximation of the true critical path).
-  let critical : Array[Bool] = Array::make(spans.length(), false)
+  let critical : Array[Bool] = Array::make(n, false)
   if roots.length() > 0 {
     let mut best_root = roots[0]
     let mut r = 1
@@ -211,27 +230,49 @@ pub fn TraceModel::from_spans(
     let mut cur = best_root
     while true {
       critical[cur] = true
-      if children[cur].length() == 0 {
+      let mut ch = first_child[cur]
+      if ch < 0 {
         break
       }
-      let mut best_child = children[cur][0]
-      let mut c = 1
-      while c < children[cur].length() {
-        if spans[children[cur][c]].duration_ms > spans[best_child].duration_ms {
-          best_child = children[cur][c]
+      let mut best_child = ch
+      ch = next_sibling[ch]
+      while ch >= 0 {
+        if spans[ch].duration_ms > spans[best_child].duration_ms {
+          best_child = ch
         }
-        c = c + 1
+        ch = next_sibling[ch]
       }
       cur = best_child
     }
   }
+  let collapsed_set : Map[String, Bool]? = if collapsed.is_empty() {
+    None
+  } else {
+    let m : Map[String, Bool] = Map([], capacity=collapsed.length())
+    for cid in collapsed {
+      m[cid] = true
+    }
+    Some(m)
+  }
   // Pre-order DFS rows.
-  let rows : Array[WaterfallRow] = []
+  let rows : Array[WaterfallRow] = Array(capacity=n)
   if any {
-    // Roots in start order for determinism.
-    sort_children(roots)
+    if roots.length() > 1 {
+      roots.sort_by(fn(a, b) {
+        let cmp = spans[a].start_ms.compare(spans[b].start_ms)
+        if cmp != 0 {
+          cmp
+        } else {
+          a.compare(b)
+        }
+      })
+    }
+    let lines_stack : Array[Bool] = Array(capacity=32)
     for ridx in roots {
-      waterfall_dfs(ridx, 0, [], spans, children, critical, collapsed, rows)
+      waterfall_dfs(
+        ridx, 0, lines_stack, spans, first_child, next_sibling, child_count, critical,
+        collapsed_set, rows,
+      )
     }
   }
   { rows, start_ms: s0, end_ms: s1, }

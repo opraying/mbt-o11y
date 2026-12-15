@@ -38,6 +38,8 @@ pub fn[Node] o11y_canvas_size(@UiHost.UiHostSession[Node], Int32) -> (Double, Do
 
 pub fn[Msg, R] sparkline(Array[Double], @Colors.Color, width? : Double, height? : Double, min? : Double?, id? : String) -> @Ui.ViewNode[Msg, R]
 
+pub fn[Msg, R] sparkline_bytes(Bytes, width? : Double, height? : Double, id? : String) -> @Ui.ViewNode[Msg, R]
+
 pub fn[Node] sync_o11y_canvas(@UiHost.UiHostSession[Node], String, (Double, Double) -> Bytes) -> Unit
 
 pub fn[Msg, R] time_series_canvas(@O11y.ChartEngine, width? : Double, height? : Double, theme? : @O11y.ChartTheme, on_input? : ((@UiHostCore.InputEvent) -> Msg?)?, native_tooltip? : Bool, id? : String) -> @Ui.ViewNode[Msg, R]

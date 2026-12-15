@@ -284,28 +284,50 @@ fn HeatmapStore::aggregate(
 ///|
 fn heat_ramp(t : Double) -> (Double, Double, Double) {
   // Three-stop ramp: indigo -> red -> amber (count intensity 0..1).
-  let stops : Array[(Double, (Double, Double, Double))] = [
-    (0.0, (59.0 / 255.0, 48.0 / 255.0, 99.0 / 255.0)),
-    (0.45, (190.0 / 255.0, 60.0 / 255.0, 60.0 / 255.0)),
-    (0.75, (240.0 / 255.0, 130.0 / 255.0, 60.0 / 255.0)),
-    (1.0, (253.0 / 255.0, 214.0 / 255.0, 106.0 / 255.0)),
-  ]
   let x = t.max(0.0).min(1.0)
-  let mut i = 0
-  while i + 1 < stops.length() {
-    let (t0, c0) = stops[i]
-    let (t1, c1) = stops[i + 1]
-    if x <= t1 {
-      let f = if t1 > t0 { (x - t0) / (t1 - t0) } else { 0.0 }
-      return (
-        c0.0 + (c1.0 - c0.0) * f,
-        c0.1 + (c1.1 - c0.1) * f,
-        c0.2 + (c1.2 - c0.2) * f,
-      )
-    }
-    i = i + 1
+  let r0 = 59.0 / 255.0
+  let g0 = 48.0 / 255.0
+  let b0 = 99.0 / 255.0
+  let r1 = 190.0 / 255.0
+  let g1 = 60.0 / 255.0
+  let b1 = 60.0 / 255.0
+  let r2 = 240.0 / 255.0
+  let g2 = 130.0 / 255.0
+  let b2 = 60.0 / 255.0
+  let r3 = 253.0 / 255.0
+  let g3 = 214.0 / 255.0
+  let b3 = 106.0 / 255.0
+  if x <= 0.45 {
+    let f = x / 0.45
+    (r0 + (r1 - r0) * f, g0 + (g1 - g0) * f, b0 + (b1 - b0) * f)
+  } else if x <= 0.75 {
+    let f = (x - 0.45) / 0.30
+    (r1 + (r2 - r1) * f, g1 + (g2 - g1) * f, b1 + (b2 - b1) * f)
+  } else {
+    let f = (x - 0.75) / 0.25
+    (r2 + (r3 - r2) * f, g2 + (g3 - g2) * f, b2 + (b3 - b2) * f)
   }
-  stops[stops.length() - 1].1
+}
+
+///|
+fn heatmap_col_range(
+  c0 : Int64,
+  c1 : Int64,
+  span_cols : Int64,
+  width_px : Int64,
+  px : Int32,
+) -> (Int64, Int64) {
+  let a = c0 + px.to_int64() * span_cols / width_px
+  let b_raw = c0 + (px + 1).to_int64() * span_cols / width_px
+  let mut b = b_raw
+  if b <= a {
+    b = a + 1L
+  }
+  if b > c1 {
+    b = c1
+  }
+  let ac = a.min(c1)
+  (ac, b.max(ac))
 }
 
 ///|
@@ -343,36 +365,33 @@ pub fn render_heatmap(
   let c0 = (view.x0 / store.step_ms).floor().to_int64()
   let c1 = ((view.x1 / store.step_ms).floor().to_int64() + 1L).max(c0 + 1L)
   let width_px = rect.w.round().to_int().max(1)
-  let span_cols = (c1 - c0).to_int().max(1)
+  let span_cols = (c1 - c0).to_int().max(1).to_int64()
+  let width_px_64 = width_px.to_int64()
   let cell_w = rect.w / width_px.to_double()
   let cell_h = rect.h / store.buckets.to_double()
-  // Map pixel -> column range by fraction (handles both aggregation when
-  // columns outnumber pixels and stretching when they don't).
-  let col_range = fn(px : Int32) -> (Int64, Int64) {
-    let a = c0 + px.to_int64() * span_cols.to_int64() / width_px.to_int64()
-    let b_raw = c0 +
-      (px + 1).to_int64() * span_cols.to_int64() / width_px.to_int64()
-    let mut b = b_raw
-    if b <= a {
-      b = a + 1L
-    }
-    if b > c1 {
-      b = c1
-    }
-    (a.min(c1), b.max(a.min(c1)))
-  }
   // Pass 1: aggregate columns and find the visible max count.
-  let columns : Array[Array[Int32]] = []
+  let columns : Array[Array[Int32]] = Array(capacity=width_px)
+  let totals : FixedArray[Int32] = FixedArray::make(width_px, 0)
+  let empty_col : Array[Int32] = Array::make(store.buckets, 0)
   let mut max_count = 1
+  let mut prev_a = -1L
+  let mut prev_b = -1L
+  let mut prev_agg : Array[Int32] = empty_col
+  let mut prev_total = 0
   let mut px = 0
   while px < width_px {
-    let (a, b) = col_range(px)
+    let (a, b) = heatmap_col_range(c0, c1, span_cols, width_px_64, px)
     if a >= c1 {
-      columns.push(Array::make(store.buckets, 0))
+      columns.push(empty_col)
+    } else if a == prev_a && b == prev_b {
+      columns.push(prev_agg)
+      totals[px] = prev_total
     } else {
       let agg = store.aggregate(a, b)
       let mut m = 0
+      let mut tot = 0
       for v in agg {
+        tot = tot + v
         if v > m {
           m = v
         }
@@ -380,18 +399,25 @@ pub fn render_heatmap(
       if m > max_count {
         max_count = m
       }
+      prev_a = a
+      prev_b = b
+      prev_agg = agg
+      prev_total = tot
       columns.push(agg)
+      totals[px] = tot
     }
     px = px + 1
   }
   let log_max = @math.ln(1.0 + max_count.to_double())
   px = 0
   while px < width_px {
-    let (ca, cb) = col_range(px)
+    let (ca, cb) = heatmap_col_range(c0, c1, span_cols, width_px_64, px)
     // Pixels showing the same columns (data coarser than pixels) merge
     // into one wider cell.
     let mut run = 1
-    while px + run < width_px && col_range(px + run) == (ca, cb) {
+    while px + run < width_px &&
+          heatmap_col_range(c0, c1, span_cols, width_px_64, px + run) ==
+          (ca, cb) {
       run = run + 1
     }
     if ca < c1 {
@@ -416,7 +442,7 @@ pub fn render_heatmap(
   // Exemplar diamonds (error=red, otherwise amber), per visible cell.
   let mut ex_px = 0
   while ex_px < width_px {
-    let (ea, eb) = col_range(ex_px)
+    let (ea, eb) = heatmap_col_range(c0, c1, span_cols, width_px_64, ex_px)
     if ea < c1 {
       let cx = rect.x + (ex_px.to_double() + 0.5) * cell_w
       let mut ecol = ea
@@ -557,9 +583,9 @@ pub fn render_heatmap(
     let mut prev : (Double, Double)? = None
     let mut qx = 0
     while qx < width_px {
-      let (a_col, _) = col_range(qx)
+      let (a_col, _) = heatmap_col_range(c0, c1, span_cols, width_px_64, qx)
       let agg = columns[qx]
-      let total = agg.fold(fn(acc, v) { acc + v }, init=0)
+      let total = totals[qx]
       if total > 0 && a_col < c1 {
         let target = (p.max(0.0).min(1.0) * total.to_double())
           .ceil()
