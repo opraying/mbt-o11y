@@ -8,3 +8,6 @@ vendor/
 .DS_Store
 *.log
 scratchpad/
+.gemini-task/
+dist/
+/cmd/playground/dist/
