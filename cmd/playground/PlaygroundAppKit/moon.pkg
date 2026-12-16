@@ -7,7 +7,7 @@ import {
   "opraying/objc2/AppKit",
   "opraying/objc2/Foundation",
   "opraying/ui-core/UiHostCore",
-  "opraying/ui-native/UiNativeReconciler",
+  "opraying/ui-runtime/UiNativeReconciler",
   "opraying/ui-host/HostAppKit",
   "opraying/ui-host/HostAppleCg",
   "opraying/ui-core/UiCanvas",

@@ -10,8 +10,8 @@ import {
   "opraying/jni/AndroidView",
   "opraying/jni/JniRuntime",
   "opraying/ui-native/UiAndroid",
-  "opraying/ui-native/UiNative",
-  "opraying/ui-native/UiNativeReconciler",
+  "opraying/ui-runtime/UiNative",
+  "opraying/ui-runtime/UiNativeReconciler",
   "opraying/o11y-playground/Playground" @app,
 }
 

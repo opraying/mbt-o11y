@@ -5,7 +5,7 @@
 import {
   "opraying/ui/Ui",
   "opraying/ui-core/UiHostCore",
-  "opraying/ui-native/UiNative",
+  "opraying/ui-runtime/UiNative",
   "opraying/ui-kit/UiKitReactive",
   "opraying/ui-kit/UiKitAuthoring",
   "opraying/ui-kit/UiKitComponents",
@@ -21,7 +21,7 @@ import {
 }
 
 import {
-  "opraying/ui-native/UiNativeTesting",
+  "opraying/ui-runtime/UiNativeTesting",
 } for "wbtest"
 
 supported_targets = "native+js"

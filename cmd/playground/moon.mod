@@ -16,6 +16,7 @@ import {
   "opraying/tailwind@0.5.13",
   "opraying/ui@0.6.1",
   "opraying/ui-core@0.1.0",
+  "opraying/ui-runtime@0.1.0",
   "opraying/ui-host@0.1.69",
   "opraying/ui-kit@0.7.33",
   "opraying/ui-native@0.14.18",

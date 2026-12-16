@@ -18,11 +18,8 @@ description = "Observability domain engines (Logs, Trace Waterfall, Flame Graph,
 
 import {
   "opraying/colors@0.4.3",
-  "opraying/reactive@0.1.8",
-  "opraying/tailwind@0.5.13",
   "opraying/ui@0.6.1",
   "opraying/ui-core@0.1.0",
   "opraying/ui-kit@0.7.33",
-  "opraying/caps-ui@0.1.0",
   "opraying/charts@0.1.0",
 }

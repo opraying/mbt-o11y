@@ -9,7 +9,7 @@ import {
   "opraying/objc2/UIKit",
   "opraying/ui-core/UiHostCore",
   "opraying/ui-native/UiUIKit",
-  "opraying/ui-native/UiNativeReconciler",
+  "opraying/ui-runtime/UiNativeReconciler",
   "opraying/o11y-playground/Playground" @app,
 }
 
