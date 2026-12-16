@@ -605,7 +605,7 @@ fn main {
           check(a.points.length() > 0, "traces to analyse")
           // Hover the first donut slice at its mid angle.
           let rect = m.item_rect(@app.ItemId::Services)
-          let spans = @O11y.donut_angles(a.services)
+          let spans = @charts.donut_angles(a.services)
           let mid = (spans[0].0 + spans[0].1) / 2.0
           let r = rect.w.min(rect.h) / 2.0 - 6.0
           let dx = rect.x + rect.w / 2.0 + r * 0.8 * @math.sin(mid)
@@ -628,7 +628,7 @@ fn main {
               slow = i
             }
           }
-          let (px, py) = @O11y.scatter_position(
+          let (px, py) = @charts.scatter_position(
             a.scatter_view,
             sr,
             a.points[slow],
@@ -794,7 +794,7 @@ fn run_perf(
   let gestures = fn(
     label : String,
     testid : String,
-    plot : @chart.PlotRect,
+    plot : @charts.PlotRect,
     zoom_dy : Double,
   ) {
     let y = plot.y + plot.h * 0.5

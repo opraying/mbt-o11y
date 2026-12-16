@@ -1,6 +1,6 @@
 // Observability engines (`opraying/o11y/O11y`, `native+js`, zero FFI):
-// logs, flame graph, trace waterfall engines + renderers, re-exporting generic
-// chart infrastructure from `opraying/charts/ChartsCore`. Component shells live in `O11yUi`.
+// logs, flame graph, and trace waterfall engines + HDB1 renderers built over
+// `opraying/charts/ChartsCore`. Component shells live in `O11yUi`.
 import {
   "opraying/colors/Colors" @color,
   "opraying/ui-core/UiCanvas",
@@ -10,6 +10,7 @@ import {
 
 import {
   "opraying/ui-core/UiCanvas",
+  "opraying/charts/ChartsCore" @charts,
   "opraying/o11y/O11y" @o11y,
 } for "test"
 

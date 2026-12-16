@@ -6,23 +6,22 @@
 
 ## Packages
 
-- `opraying/o11y/O11y` (`native+js`): `LogStore`, `TraceModel`, `WaterfallView`, `FlameView`, `ProfileNode`, `render_flame`, `render_waterfall`, `render_log_volume`, plus `opraying/charts/ChartsCore` re-exports (`TimeSeriesStore`, `ChartEngine`, `HeatmapStore`, `ChartTheme`, `render_plot`, `render_overlay`, `render_merged`, `render_bars`, `render_heatmap`).
-- `opraying/o11y/O11yUi` (`native+js`): `time_series_chart`, `time_series_canvas`, `bar_chart`, `heatmap_chart`, `flame_graph_chart`, `trace_waterfall_chart`, `log_volume_chart`, `log_list`, `trace_list`, `fill_canvas_node`.
+- `opraying/o11y/O11y` (`native+js`): `LogStore`, `TraceModel`, `WaterfallView`, `FlameView`, `ProfileNode`, `render_flame`, `render_waterfall`, `render_log_volume` (built over `opraying/charts/ChartsCore`).
+- `opraying/o11y/O11yUi` (`native+js`): `flame_graph_chart`, `flame_view_chart`, `flame_rect`, `trace_waterfall_chart`, `trace_waterfall_view`, `waterfall_rect`, `waterfall_overview_height`, `log_volume_chart`, `log_list`, `trace_list`, `fill_canvas_node` (generic chart shells live in `opraying/charts/ChartsUi`).
 
 ## Common Usage Patterns
 
 ```moonbit
 // Time-series engine + ViewNode chart with pan/zoom callbacks
-let store = @O11y.TimeSeriesStore::new(series=1)
+let store = @ChartsCore.TimeSeriesStore::new(series=1)
 store.set_data([0.0, 1000.0, 2000.0], [[12.0, 18.0, 15.0]])
-let engine = @O11y.ChartEngine::new(["p50"])
+let engine = @ChartsCore.ChartEngine::new(["p50"])
 engine.attach(store)
-let node = @O11yUi.time_series_chart(
+let node = @ChartsUi.time_series_chart(
   engine,
   width=400.0,
   height=160.0,
-  on_pan_move=Some(fn(g) { engine.pan_by(g.dx) }),
-  on_zoom=Some(fn(g) { engine.zoom_at(g.factor, g.anchor_x) }),
+  on_change=Some(fn() { None }),
 )
 ```
 

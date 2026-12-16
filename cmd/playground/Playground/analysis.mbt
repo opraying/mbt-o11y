@@ -27,14 +27,14 @@ pub fn ItemId::id(self : ItemId) -> String {
 /// Derived data for the Analysis page (rebuilt when the trace feed or the
 /// service filter changes).
 pub struct Analysis {
-  services : Array[@O11y.DonutDatum]
-  slowest : Array[@O11y.RankedBar]
+  services : Array[@charts.DonutDatum]
+  slowest : Array[@charts.RankedBar]
   /// Slowest trace per ranked operation (opened on pick).
   slowest_trace : Array[String]
   durations : Array[Double]
-  histogram : @O11y.Histogram
-  points : Array[@O11y.ScatterPoint]
-  scatter_view : @O11y.ScatterView
+  histogram : @charts.Histogram
+  points : Array[@charts.ScatterPoint]
+  scatter_view : @charts.ScatterView
   trace_count : Int32
 }
 
@@ -47,7 +47,7 @@ fn build_analysis(m : Playground) -> Analysis {
   let by_service : Map[String, Int32] = Map([])
   let ops : Map[String, Array[(Double, String, Bool)]] = Map([])
   let durations : Array[Double] = []
-  let points : Array[@O11y.ScatterPoint] = []
+  let points : Array[@charts.ScatterPoint] = []
   for id in ids {
     guard m.log_feed.trace(id) is Some(spans) else { continue }
     let touches = match m.analysis_service {
@@ -84,7 +84,7 @@ fn build_analysis(m : Playground) -> Analysis {
       None => ()
     }
   }
-  let services : Array[@O11y.DonutDatum] = []
+  let services : Array[@charts.DonutDatum] = []
   for name, n in by_service {
     services.push({ label: name, value: n.to_double(), color: None, })
   }
@@ -92,10 +92,10 @@ fn build_analysis(m : Playground) -> Analysis {
   let ranked : Array[(String, Double, Array[(Double, String, Bool)])] = []
   for name, xs in ops {
     let ds = xs.map(fn(x) { x.0 })
-    ranked.push((name, @O11y.quantile(ds, 0.95), xs))
+    ranked.push((name, @charts.quantile(ds, 0.95), xs))
   }
   ranked.sort_by(fn(a, b) { b.1.compare(a.1) })
-  let slowest : Array[@O11y.RankedBar] = []
+  let slowest : Array[@charts.RankedBar] = []
   let slowest_trace : Array[String] = []
   for r in ranked {
     if slowest.length() >= 8 {
@@ -115,8 +115,8 @@ fn build_analysis(m : Playground) -> Analysis {
       value: p95,
       details: [
         ("calls", xs.length().to_string()),
-        ("p50", @O11y.format_value(@O11y.quantile(ds, 0.5), unit="ms")),
-        ("max", @O11y.format_value(worst.0, unit="ms")),
+        ("p50", @charts.format_value(@charts.quantile(ds, 0.5), unit="ms")),
+        ("max", @charts.format_value(worst.0, unit="ms")),
         ("errors", errors.to_string()),
       ],
       color: None,
@@ -128,9 +128,9 @@ fn build_analysis(m : Playground) -> Analysis {
     slowest,
     slowest_trace,
     durations,
-    histogram: @O11y.histogram_of(durations, bins=28, log=true),
+    histogram: @charts.histogram_of(durations, bins=28, log=true),
     points,
-    scatter_view: @O11y.scatter_view_of(points),
+    scatter_view: @charts.scatter_view_of(points),
     trace_count: m.log_feed.trace_count(),
   }
 }
@@ -152,7 +152,7 @@ pub fn Playground::analysis(self : Playground) -> Analysis {
 pub fn Playground::item_hover(
   self : Playground,
   id : ItemId,
-) -> @O11y.ItemHover {
+) -> @charts.ItemHover {
   match id {
     Services => self.services_hover
     Slowest => self.slowest_hover
@@ -171,13 +171,16 @@ pub fn Playground::item_size(
 }
 
 ///|
-pub fn Playground::item_rect(self : Playground, id : ItemId) -> @chart.PlotRect {
+pub fn Playground::item_rect(
+  self : Playground,
+  id : ItemId,
+) -> @charts.PlotRect {
   let (w, h) = self.item_size(id)
   match id {
-    Services => @O11yUi.item_rect(w, h)
-    Slowest => @O11yUi.item_rect(w, h)
-    Durations => @O11yUi.item_rect(w, h, bottom=18.0)
-    Scatter => @O11yUi.item_rect(w, h, left=48.0, bottom=18.0)
+    Services => @charts_ui.item_rect(w, h)
+    Slowest => @charts_ui.item_rect(w, h)
+    Durations => @charts_ui.item_rect(w, h, bottom=18.0)
+    Scatter => @charts_ui.item_rect(w, h, left=48.0, bottom=18.0)
   }
 }
 
@@ -192,10 +195,10 @@ pub fn Playground::item_hit(
   let a = self.analysis()
   let rect = self.item_rect(id)
   match id {
-    Services => @O11y.donut_hit(a.services, rect, x, y)
-    Slowest => @O11y.ranked_hit(a.slowest, rect, x, y, label_width=200.0)
-    Durations => @O11y.histogram_hit(a.histogram, rect, x, y)
-    Scatter => @O11y.scatter_hit(a.points, a.scatter_view, rect, x, y)
+    Services => @charts.donut_hit(a.services, rect, x, y)
+    Slowest => @charts.ranked_hit(a.slowest, rect, x, y, label_width=200.0)
+    Durations => @charts.histogram_hit(a.histogram, rect, x, y)
+    Scatter => @charts.scatter_hit(a.points, a.scatter_view, rect, x, y)
   }
 }
 
@@ -278,12 +281,12 @@ fn item_panel(
   let (batch, tip) = match id {
     Services =>
       (
-        @O11y.render_donut(a.services, rect, t, hover=hv, caption="spans"),
-        @O11y.donut_tooltip(a.services, rect, hover, t),
+        @charts.render_donut(a.services, rect, t, hover=hv, caption="spans"),
+        @charts.donut_tooltip(a.services, rect, hover, t),
       )
     Slowest =>
       (
-        @O11y.render_ranked_bars(
+        @charts.render_ranked_bars(
           a.slowest,
           rect,
           t,
@@ -291,7 +294,7 @@ fn item_panel(
           unit="ms",
           label_width=200.0,
         ),
-        @O11y.ranked_tooltip(
+        @charts.ranked_tooltip(
           a.slowest,
           rect,
           hover,
@@ -306,13 +309,13 @@ fn item_panel(
         []
       } else {
         [
-          ("p50", @O11y.quantile(ds, 0.5)),
-          ("p95", @O11y.quantile(ds, 0.95)),
-          ("p99", @O11y.quantile(ds, 0.99)),
+          ("p50", @charts.quantile(ds, 0.5)),
+          ("p95", @charts.quantile(ds, 0.95)),
+          ("p99", @charts.quantile(ds, 0.99)),
         ]
       }
       (
-        @O11y.render_histogram(
+        @charts.render_histogram(
           a.histogram,
           rect,
           t,
@@ -320,12 +323,12 @@ fn item_panel(
           unit="ms",
           markers~,
         ),
-        @O11y.histogram_tooltip(a.histogram, rect, hover, t, unit="ms"),
+        @charts.histogram_tooltip(a.histogram, rect, hover, t, unit="ms"),
       )
     }
     Scatter =>
       (
-        @O11y.render_scatter(
+        @charts.render_scatter(
           a.points,
           a.scatter_view,
           rect,
@@ -333,7 +336,7 @@ fn item_panel(
           hover=hv,
           unit="ms",
         ),
-        @O11y.scatter_tooltip(
+        @charts.scatter_tooltip(
           a.points,
           a.scatter_view,
           rect,
@@ -345,7 +348,7 @@ fn item_panel(
   }
   panel(w + 26.0, testid="panel-" + id.id(), [
     row([title(title_text), @UiNative.spacer(), ..extra]),
-    @O11yUi.item_chart(
+    @charts_ui.item_chart(
       batch,
       tip,
       w,

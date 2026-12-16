@@ -331,7 +331,7 @@ fn hash_str(s : String) -> Int32 {
 /// unless `fade_non_critical` is false.
 pub fn render_waterfall(
   model : TraceModel,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
   label_width~ : Double = 180.0,
   row_height~ : Double = 18.0,
   first_row~ : Int32 = 0,
@@ -363,7 +363,11 @@ pub fn render_waterfall(
   }
   out.save()
   out.clip_rect(rect.x, rect.y, rect.w, rect.h)
-  let pal = if palette.length() == 0 { flame_palette() } else { palette }
+  let pal = if palette.length() == 0 {
+    @charts.flame_palette()
+  } else {
+    palette
+  }
   let (lr, lg, lb, la) = (
     label_color.r().to_double() / 255.0,
     label_color.g().to_double() / 255.0,
@@ -394,7 +398,7 @@ pub fn render_waterfall(
   if axis_height > 0.0 {
     // Time axis of the shown window, offsets from the trace start; light
     // guides run down through the rows.
-    let scale = LinearScale::new(t0 - trace_t0, t1 - trace_t0)
+    let scale = @charts.LinearScale::new(t0 - trace_t0, t1 - trace_t0)
     let ticks = scale.ticks((bar_w_total / 90.0).floor().to_int().max(2))
     let rows_bottom = bars_top +
       (first_row.max(0) + row_count.max(0)).min(model.rows.length()).to_double() *
@@ -417,7 +421,7 @@ pub fn render_waterfall(
         a=la * 0.08,
       )
       out.draw_text(
-        format_value(tk.value, unit="ms"),
+        @charts.format_value(tk.value, unit="ms"),
         tx,
         bars_top - 6.0,
         10.0,
@@ -519,7 +523,7 @@ pub fn render_waterfall(
       .floor()
       .to_int()
       .max(0)
-    let label = truncate_label(row.name, max_label_chars)
+    let label = @charts.truncate_label(row.name, max_label_chars)
     if label.length() > 0 {
       out.draw_text(
         label,
@@ -575,7 +579,7 @@ pub fn render_waterfall(
       )
     }
     if right_gutter > 0.0 {
-      let dur_text = format_value(row.duration_ms, unit="ms")
+      let dur_text = @charts.format_value(row.duration_ms, unit="ms")
       let (dr2, dg2, db2, da2) = if row.is_error {
         (er, eg, eb, ea)
       } else {

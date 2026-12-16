@@ -37,7 +37,7 @@ test "flame folded parse, layout widths sum to root, search, top functions" {
   assert_eq(top[0].0, "draw")
   assert_eq(top[0].1, 50.0)
   // Render with highlight produces a valid batch.
-  let rect : @o11y.PlotRect = { x: 0.0, y: 0.0, w: 1100.0, h: 64.0, }
+  let rect : @charts.PlotRect = { x: 0.0, y: 0.0, w: 1100.0, h: 64.0, }
   let b = @o11y.render_flame(frames, rect, highlight="draw")
   let bytes = b.to_bytes()
   assert_true(@UiCanvas.draw_batch_is_hdb1(bytes))
@@ -113,7 +113,7 @@ test "waterfall model rows, self time, critical path, render window" {
   assert_eq(t0, 0.0)
   assert_eq(t1, 100.0)
   // Render only a window of rows; batch must stay valid HDB1.
-  let rect : @o11y.PlotRect = { x: 0.0, y: 0.0, w: 400.0, h: 80.0, }
+  let rect : @charts.PlotRect = { x: 0.0, y: 0.0, w: 400.0, h: 80.0, }
   let b = @o11y.render_waterfall(
     model,
     rect,
@@ -170,7 +170,7 @@ test "log store query, counts, histogram sums, render HDB1" {
   }
   assert_eq(total, 100)
   assert_eq(buckets[0].error, 1)
-  let rect : @o11y.PlotRect = { x: 0.0, y: 0.0, w: 400.0, h: 120.0, }
+  let rect : @charts.PlotRect = { x: 0.0, y: 0.0, w: 400.0, h: 120.0, }
   let b = @o11y.render_log_volume(store, rect, 0.0, 100000.0, bucket_count=10)
   let bytes = b.to_bytes()
   assert_true(@UiCanvas.draw_batch_is_hdb1(bytes))

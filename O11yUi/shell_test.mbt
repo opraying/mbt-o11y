@@ -26,25 +26,6 @@ fn dump_contains_canvas(vn : @Ui.ViewNode[Unit, @Ui.NoEnv]) -> Bool {
 }
 
 ///|
-test "shell components mount engines onto canvas nodes" {
-  let store = @o11y.TimeSeriesStore::new(series=1)
-  store.set_data([0.0, 1000.0, 2000.0], [[1.0, 5.0, 2.0]])
-  let eng = @o11y.ChartEngine::new(["v"])
-  eng.attach(store)
-  let ts = @shell.time_series_chart(eng, width=320.0, height=120.0)
-  assert_true(dump_contains_canvas(ts))
-  // Interactive: the overlay canvas takes the host input stream.
-  let ts_g = @shell.time_series_chart(
-    eng,
-    width=320.0,
-    height=120.0,
-    on_change=Some(fn() { None }),
-  )
-  assert_true(dump_contains_canvas(ts_g))
-  assert_true(dump_string(ts_g).contains("horizontal"))
-}
-
-///|
 fn sample_spans() -> Array[@o11y.Span] {
   [
     {
@@ -182,16 +163,6 @@ test "interactive flame graph zooms into a clicked frame" {
     width=400.0,
   )
   assert_true(dump_contains_canvas(node))
-}
-
-///|
-test "bar_chart mounts onto canvas node" {
-  let bar = @shell.bar_chart(
-    [("error", 3.0), ("warn", 12.0), ("info", 40.0)],
-    width=300.0,
-    height=110.0,
-  )
-  assert_true(dump_contains_canvas(bar))
 }
 
 ///|
@@ -399,7 +370,7 @@ test "long traces scroll inside the waterfall and hover reuses the rows batch" {
   assert_true(view.scrollable())
   assert_eq(view.visible_rows(), 20)
   assert_eq(rect.h, view.axis_height + 20.0 * view.row_height + 4.0)
-  let theme = @o11y.ChartTheme::default()
+  let theme = @chart.ChartTheme::default()
   let rows0 = view.render_rows_bytes(rect, theme)
   // Hover only redraws the thin hover layer: same rows batch.
   let y = view.axis_height + view.row_height * 3.5

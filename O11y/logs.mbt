@@ -285,7 +285,7 @@ pub fn LogStore::histogram(
 /// Segment order bottom→top: debug, info, warn, error.
 pub fn render_log_volume(
   store : LogStore,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
   t0 : Double,
   t1 : Double,
   bucket_count~ : Int32 = 48,
@@ -370,7 +370,7 @@ pub fn render_log_volume(
     a=0.9,
   )
   out.draw_text(
-    format_time_clock(t0),
+    @charts.format_time_clock(t0),
     rect.x + 4.0,
     rect.y + rect.h + 12.0,
     10.0,
@@ -379,7 +379,7 @@ pub fn render_log_volume(
     lb3,
     a=0.9,
   )
-  let t1_label = format_time_clock(t1)
+  let t1_label = @charts.format_time_clock(t1)
   out.draw_text(
     t1_label,
     rect.x + rect.w - 4.0 - t1_label.length().to_double() * 6.0,

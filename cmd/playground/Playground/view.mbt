@@ -13,19 +13,19 @@ type Ctx = @Ui.ViewCtx[Unit]
 let design : @TailwindTokens.DesignSystemSpec = @UiKitSkinCore.default_skin().design()
 
 ///|
-let light_theme : @O11y.ChartTheme = @O11y.ChartTheme::from_design(
+let light_theme : @charts.ChartTheme = @charts.ChartTheme::from_design(
   design,
   dark=false,
 )
 
 ///|
-let dark_theme : @O11y.ChartTheme = @O11y.ChartTheme::from_design(
+let dark_theme : @charts.ChartTheme = @charts.ChartTheme::from_design(
   design,
   dark=true,
 )
 
 ///|
-fn make_palette(t : @O11y.ChartTheme, id : ChartId) -> Array[@color.Color] {
+fn make_palette(t : @charts.ChartTheme, id : ChartId) -> Array[@color.Color] {
   match id {
     Traffic => [t.palette[0], t.series.errors]
     Latency => [t.series.p50, t.series.p95, t.series.p99]
@@ -59,43 +59,47 @@ let dark_pal_cpu : Array[@color.Color] = make_palette(dark_theme, Cpu)
 let dark_pal_walk : Array[@color.Color] = make_palette(dark_theme, Walk)
 
 ///|
-let light_theme_traffic : @O11y.ChartTheme = light_theme.with_palette(
+let light_theme_traffic : @charts.ChartTheme = light_theme.with_palette(
   light_pal_traffic,
 )
 
 ///|
-let light_theme_latency : @O11y.ChartTheme = light_theme.with_palette(
+let light_theme_latency : @charts.ChartTheme = light_theme.with_palette(
   light_pal_latency,
 )
 
 ///|
-let light_theme_cpu : @O11y.ChartTheme = light_theme.with_palette(light_pal_cpu)
+let light_theme_cpu : @charts.ChartTheme = light_theme.with_palette(
+  light_pal_cpu,
+)
 
 ///|
-let light_theme_walk : @O11y.ChartTheme = light_theme.with_palette(
+let light_theme_walk : @charts.ChartTheme = light_theme.with_palette(
   light_pal_walk,
 )
 
 ///|
-let dark_theme_traffic : @O11y.ChartTheme = dark_theme.with_palette(
+let dark_theme_traffic : @charts.ChartTheme = dark_theme.with_palette(
   dark_pal_traffic,
 )
 
 ///|
-let dark_theme_latency : @O11y.ChartTheme = dark_theme.with_palette(
+let dark_theme_latency : @charts.ChartTheme = dark_theme.with_palette(
   dark_pal_latency,
 )
 
 ///|
-let dark_theme_cpu : @O11y.ChartTheme = dark_theme.with_palette(dark_pal_cpu)
+let dark_theme_cpu : @charts.ChartTheme = dark_theme.with_palette(dark_pal_cpu)
 
 ///|
-let dark_theme_walk : @O11y.ChartTheme = dark_theme.with_palette(dark_pal_walk)
+let dark_theme_walk : @charts.ChartTheme = dark_theme.with_palette(
+  dark_pal_walk,
+)
 
 ///|
 /// Chart colors come from the app skin's tokens, so the charts follow the
 /// same light / dark scheme as every other component on the page.
-fn theme(m : Playground) -> @O11y.ChartTheme {
+fn theme(m : Playground) -> @charts.ChartTheme {
   if m.dark {
     dark_theme
   } else {
@@ -125,7 +129,7 @@ fn palette(m : Playground, id : ChartId) -> Array[@color.Color] {
 }
 
 ///|
-fn chart_theme(m : Playground, id : ChartId) -> @O11y.ChartTheme {
+fn chart_theme(m : Playground, id : ChartId) -> @charts.ChartTheme {
   if m.dark {
     match id {
       Traffic => dark_theme_traffic
@@ -241,7 +245,7 @@ fn segment(
 /// model, where the chart's `Interaction` turns it into hover / pan /
 /// brush / zoom / key intents for the whole synced group.
 fn chart(m : Playground, id : ChartId) -> Node {
-  @O11yUi.time_series_canvas(
+  @charts_ui.time_series_canvas(
     m.engine(id),
     width=m.chart_width(id),
     height=m.chart_height(),
@@ -260,7 +264,7 @@ pub fn chart_plot_batch(
 ) -> (Double, Double, Bytes) {
   let w = m.chart_width(id)
   let h = m.chart_height()
-  let rect = @O11yUi.time_series_plot_rect(w, h)
+  let rect = @charts_ui.time_series_plot_rect(w, h)
   (w, h, m.engine(id).plot_batch(rect, chart_theme(m, id)))
 }
 
@@ -355,8 +359,8 @@ fn metrics_page(m : Playground) -> Node {
   let t = theme(m)
   let lat_pal = palette(m, Latency)
   let spark = fn(
-    memo : @O11y.BatchMemo[(Int32, Bool)],
-    store : @O11y.TimeSeriesStore,
+    memo : @charts.BatchMemo[(Int32, Bool)],
+    store : @charts.TimeSeriesStore,
     series : Int32,
     c : @color.Color,
     id : String,
@@ -364,7 +368,7 @@ fn metrics_page(m : Playground) -> Node {
     // No room for a sparkline in a half-width card on a phone.
     guard !m.compact() else { None }
     Some(
-      @O11yUi.sparkline_bytes(
+      @charts_ui.sparkline_bytes(
         m.spark_batch(memo, store, series, c),
         width=110.0,
         height=30.0,
@@ -375,7 +379,7 @@ fn metrics_page(m : Playground) -> Node {
   let cards = [
     stat(
       "Requests",
-      @O11y.format_value(s.rate, unit="reqps"),
+      @charts.format_value(s.rate, unit="reqps"),
       "",
       false,
       "stat-rate",
@@ -384,14 +388,14 @@ fn metrics_page(m : Playground) -> Node {
     stat(
       "Error rate",
       fixed(error_rate * 100.0, 2) + "%",
-      @O11y.format_value(s.errors, unit="reqps"),
+      @charts.format_value(s.errors, unit="reqps"),
       error_rate > 0.01,
       "stat-errors",
       spark=spark(m.spark_errors, m.traffic, 1, t.error, "errors"),
     ),
     stat(
       "p99 latency",
-      @O11y.format_value(s.p99, unit="ms"),
+      @charts.format_value(s.p99, unit="ms"),
       "SLO \{SLO_MS.to_int()} ms",
       s.p99 > SLO_MS,
       "stat-p99",
@@ -430,7 +434,7 @@ fn metrics_page(m : Playground) -> Node {
   let latency_body = if m.latency_heatmap {
     m.latency_chart.sync_follow()
     let (x0, x1) = m.latency_chart.viewport()
-    @O11yUi.heatmap_chart(
+    @charts_ui.heatmap_chart(
       m.heat,
       x0,
       x1,
@@ -657,7 +661,7 @@ fn traces_page(m : Playground) -> Node {
   let header = match m.trace_id {
     Some(id) =>
       "Trace \{id.clamped_view(start=0, end=16)}… · \{spans.length()} spans · " +
-      @O11y.format_value(t1 - t0, unit="ms")
+      @charts.format_value(t1 - t0, unit="ms")
     None => "No trace selected"
   }
   let span_row = match m.span_id {
@@ -670,7 +674,7 @@ fn traces_page(m : Playground) -> Node {
       for ev in r.events {
         ev_lines.push(
           caption(
-            "◆ \{ev.name} +" + @O11y.format_value(ev.offset_ms, unit="ms"),
+            "◆ \{ev.name} +" + @charts.format_value(ev.offset_ms, unit="ms"),
             color=if ev.is_error { Danger } else { Secondary },
           ),
         )
@@ -678,11 +682,11 @@ fn traces_page(m : Playground) -> Node {
       [
         title("\{r.name} · \{r.service}", testid="span-title"),
         caption(
-          @O11y.format_value(r.duration_ms, unit="ms") +
+          @charts.format_value(r.duration_ms, unit="ms") +
           " total · " +
-          @O11y.format_value(r.self_ms, unit="ms") +
+          @charts.format_value(r.self_ms, unit="ms") +
           " self · starts +" +
-          @O11y.format_value(r.start_ms - t0, unit="ms") +
+          @charts.format_value(r.start_ms - t0, unit="ms") +
           (if r.is_error { " · error" } else { " · ok" }) +
           (if r.on_critical_path { " · on critical path" } else { "" }),
           testid="span-detail",

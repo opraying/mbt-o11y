@@ -422,13 +422,17 @@ pub fn matched_value(root : ProfileNode, query : String) -> Double {
 /// frames to 25% alpha; empty highlight shows everything at full alpha.
 pub fn render_flame(
   frames : Array[FlameFrame],
-  rect : PlotRect,
+  rect : @charts.PlotRect,
   palette~ : Array[@color.Color] = [],
   highlight~ : String = "",
   text_color~ : @color.Color = @color.Color::rgba(r=255, g=255, b=255, a=255),
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = @UiCanvas.DrawBatchBuilder::new()
-  let pal = if palette.length() == 0 { flame_palette() } else { palette }
+  let pal = if palette.length() == 0 {
+    @charts.flame_palette()
+  } else {
+    palette
+  }
   let (tr, tg, tb, ta) = (
     text_color.r().to_double() / 255.0,
     text_color.g().to_double() / 255.0,

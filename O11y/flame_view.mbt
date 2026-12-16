@@ -15,8 +15,8 @@ pub(all) enum FlameAction {
 ///|
 pub struct FlameView {
   priv mut root : ProfileNode
-  priv view : Viewport1D
-  priv input : Interaction
+  priv view : @charts.Viewport1D
+  priv input : @charts.Interaction
   priv mut hover : FlameFrame?
   priv mut pointer : (Double, Double)?
   row_h : Double
@@ -26,9 +26,9 @@ pub struct FlameView {
 pub fn FlameView::new(root : ProfileNode, row_h~ : Double = 18.0) -> FlameView {
   {
     root,
-    view: Viewport1D::new(0.0, 1.0, min_span_frac=1.0e-5),
-    input: Interaction::new(config={
-      ..InteractionConfig::default(),
+    view: @charts.Viewport1D::new(0.0, 1.0, min_span_frac=1.0e-5),
+    input: @charts.Interaction::new(config={
+      ..@charts.InteractionConfig::default(),
       // Clicks zoom into frames; a double click undoes them all.
       double_click_resets: true,
     }),
@@ -67,7 +67,7 @@ pub fn FlameView::zoomed(self : FlameView) -> Bool {
 /// Frames laid out for `rect` at the current zoom, clipped to it.
 pub fn FlameView::frames(
   self : FlameView,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
 ) -> Array[FlameFrame] {
   let (lo, hi) = self.view.range()
   let total = rect.w / (hi - lo).max(1.0e-9)
@@ -86,7 +86,7 @@ pub fn FlameView::frames(
 ///|
 fn FlameView::frame_at(
   self : FlameView,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
   x : Double,
   y : Double,
 ) -> FlameFrame? {
@@ -104,7 +104,7 @@ fn FlameView::frame_at(
 pub fn FlameView::handle_input(
   self : FlameView,
   ev : @UiHostCore.InputEvent,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
 ) -> FlameAction {
   let mut changed = false
   let mut pick : String? = None
@@ -161,7 +161,7 @@ pub fn FlameView::handle_input(
 
 ///|
 /// Readout of the frame under the pointer.
-pub fn FlameView::tooltip(self : FlameView) -> TooltipModel? {
+pub fn FlameView::tooltip(self : FlameView) -> @charts.TooltipModel? {
   guard (self.hover, self.pointer) is (Some(f), Some((x, y))) else {
     return None
   }
@@ -171,15 +171,15 @@ pub fn FlameView::tooltip(self : FlameView) -> TooltipModel? {
     y: Some(y),
     header: f.name,
     rows: [
-      TooltipRow::detail(
+      @charts.TooltipRow::detail(
         "total",
         "\{fixed1(f.value / total * 100.0)}% · \{f.value.to_int()} samples",
       ),
-      TooltipRow::detail(
+      @charts.TooltipRow::detail(
         "self",
         "\{fixed1(f.self_value / total * 100.0)}% · \{f.self_value.to_int()} samples",
       ),
-      TooltipRow::detail("depth", f.depth.to_string()),
+      @charts.TooltipRow::detail("depth", f.depth.to_string()),
     ],
   })
 }
@@ -198,19 +198,19 @@ fn fixed1(v : Double) -> String {
 ///|
 pub fn FlameView::render(
   self : FlameView,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
   highlight~ : String = "",
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = render_flame(
     self.frames(rect),
     rect,
-    palette=flame_palette(),
+    palette=@charts.flame_palette(),
     highlight~,
   )
   match self.hover {
     Some(f) => {
-      let (r, g, b, _) = color_rgba(theme.text)
+      let (r, g, b, _) = @charts.color_rgba(theme.text)
       out.stroke_round_rect(
         rect.x + f.x + 0.5,
         rect.y + f.y + 0.5,

@@ -6,18 +6,17 @@ import {
   "moonbitlang/core/env",
   "opraying/objc2/AppKit",
   "opraying/objc2/Foundation",
-  "opraying/ui-host/UiHostCore",
+  "opraying/ui-core/UiHostCore",
   "opraying/ui-native/UiNativeReconciler",
   "opraying/ui-host/HostAppKit",
   "opraying/ui-host/HostAppleCg",
-  "opraying/ui-host/UiCanvas",
+  "opraying/ui-core/UiCanvas",
   "opraying/objc2/CoreGraphics",
   "opraying/objc2/Objc2Runtime",
   "opraying/ui-native/UiAppKit",
   "opraying/o11y-playground/Playground" @app,
-  "opraying/o11y/O11y",
+  "opraying/charts/ChartsCore" @charts,
   "moonbitlang/core/math",
-  "opraying/ui-kit/UiKitChart" @chart,
 }
 
 supported_targets = "native"

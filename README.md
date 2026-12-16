@@ -1,6 +1,6 @@
 # opraying/o11y
 
-Observability chart engines and components for MoonBit UI hosts, rendered through the standardized HDB1 canvas protocol (`opraying/ui-host/UiCanvas`). Custom drawings use the web Canvas 2D API from `opraying/ui-host/UiCanvas2D`.
+Observability chart engines and components for MoonBit UI hosts, rendered through the standardized HDB1 canvas protocol (`opraying/ui-core/UiCanvas`). Custom drawings use the web Canvas 2D API from `opraying/ui-core/UiCanvas2D`.
 
 - **Supported targets**: `native+js`
 
@@ -8,8 +8,8 @@ Observability chart engines and components for MoonBit UI hosts, rendered throug
 
 | Package | Target | Role |
 | --- | --- | --- |
-| `opraying/o11y/O11y` | `native+js` | Pure zero-FFI engines (`TimeSeriesStore`, `ChartEngine`, `HeatmapStore`, `LogStore`, `TraceModel`, `ProfileNode`), the input model (`Interaction` → `ChartIntent`, `ChartTarget` / `apply_intents`, `Viewport1D`, `ItemHover`), interactive views (`WaterfallView`, `FlameView`) and HDB1 renderers (`render_plot`, `render_overlay`, `render_merged`, `render_bars`, `render_heatmap`, `render_flame`, `render_waterfall`, `render_log_volume`, `render_donut`, `render_ranked_bars`, `render_histogram`, `render_scatter`, `render_sparkline`) |
-| `opraying/o11y/O11yUi` | `native+js` | `ViewNode` component shells (`time_series_chart`, `time_series_canvas`, `bar_chart`, `heatmap_chart`, `flame_graph_chart`, `flame_view_chart`, `trace_waterfall_chart`, `trace_waterfall_view`, `item_chart`, `sparkline`, `log_volume_chart`, `log_list`, `trace_list`) mounted on `ui:custom:canvas` |
+| `opraying/o11y/O11y` | `native+js` | Pure zero-FFI observability engines (`LogStore`, `TraceModel`, `ProfileNode`), interactive views (`WaterfallView`, `FlameView`) and HDB1 renderers (`render_flame`, `render_waterfall`, `render_log_volume`) built on `opraying/charts/ChartsCore` |
+| `opraying/o11y/O11yUi` | `native+js` | Domain `ViewNode` component shells (`flame_graph_chart`, `flame_view_chart`, `trace_waterfall_chart`, `trace_waterfall_view`, `log_volume_chart`, `log_list`, `trace_list`, `fill_canvas_node`) mounted on `ui:custom:canvas` (generic chart shells live in `opraying/charts/ChartsUi`) |
 
 ## Usage
 
@@ -21,17 +21,17 @@ Add to `moon.mod`:
 }
 ```
 
-Render a time-series chart with `O11y` + `O11yUi`:
+Render a time-series chart with `ChartsCore` + `ChartsUi`:
 
 ```moonbit
-let store = @O11y.TimeSeriesStore::new(series=1)
+let store = @ChartsCore.TimeSeriesStore::new(series=1)
 store.set_data([0.0, 1000.0, 2000.0], [[1.0, 5.0, 2.0]])
-let engine = @O11y.ChartEngine::new(["latency"])
+let engine = @ChartsCore.ChartEngine::new(["latency"])
 engine.attach(store)
-let chart = @O11yUi.time_series_chart(engine, width=320.0, height=120.0)
+let chart = @ChartsUi.time_series_chart(engine, width=320.0, height=120.0)
 ```
 
-Draw custom HDB1 batches with the Canvas 2D API (`opraying/ui-host/UiCanvas2D`):
+Draw custom HDB1 batches with the Canvas 2D API (`opraying/ui-core/UiCanvas2D`):
 
 ```moonbit
 let ctx = @UiCanvas2D.Context2D::new()

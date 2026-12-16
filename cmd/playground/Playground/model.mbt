@@ -134,7 +134,7 @@ pub(all) enum Msg {
 /// Viewport fraction under canvas x for a `time_series_canvas` of width
 /// `chart_w`; `None` outside the plot area.
 pub fn plot_frac(chart_w : Double, x : Double) -> Double? {
-  let rect = @O11yUi.time_series_plot_rect(chart_w, 100.0)
+  let rect = @charts_ui.time_series_plot_rect(chart_w, 100.0)
   let f = (x - rect.x) / rect.w
   if f < 0.0 || f > 1.0 {
     None
@@ -160,30 +160,30 @@ pub struct Playground {
   // Metrics.
   priv metrics : ServiceMetrics
   mut last : MetricSample
-  traffic : @O11y.TimeSeriesStore
-  latency : @O11y.TimeSeriesStore
-  cpu : @O11y.TimeSeriesStore
-  traffic_chart : @O11y.ChartEngine
-  latency_chart : @O11y.ChartEngine
-  cpu_chart : @O11y.ChartEngine
-  priv spark_rate : @O11y.BatchMemo[(Int32, Bool)]
-  priv spark_errors : @O11y.BatchMemo[(Int32, Bool)]
-  priv spark_p99 : @O11y.BatchMemo[(Int32, Bool)]
-  priv spark_cpu : @O11y.BatchMemo[(Int32, Bool)]
-  heat : @O11y.HeatmapStore
+  traffic : @charts.TimeSeriesStore
+  latency : @charts.TimeSeriesStore
+  cpu : @charts.TimeSeriesStore
+  traffic_chart : @charts.ChartEngine
+  latency_chart : @charts.ChartEngine
+  cpu_chart : @charts.ChartEngine
+  priv spark_rate : @charts.BatchMemo[(Int32, Bool)]
+  priv spark_errors : @charts.BatchMemo[(Int32, Bool)]
+  priv spark_p99 : @charts.BatchMemo[(Int32, Bool)]
+  priv spark_cpu : @charts.BatchMemo[(Int32, Bool)]
+  heat : @charts.HeatmapStore
   priv latencies : RequestLatencies
   mut latency_heatmap : Bool
-  walk : @O11y.TimeSeriesStore
-  walk_chart : @O11y.ChartEngine
+  walk : @charts.TimeSeriesStore
+  walk_chart : @charts.ChartEngine
   mut walk_size : Int32
-  priv heat_input : @O11y.Interaction
+  priv heat_input : @charts.Interaction
   mut heat_pointer : (Double, Double)?
   waterfall : @O11y.WaterfallView
   flame : @O11y.FlameView
-  services_hover : @O11y.ItemHover
-  slowest_hover : @O11y.ItemHover
-  durations_hover : @O11y.ItemHover
-  scatter_hover : @O11y.ItemHover
+  services_hover : @charts.ItemHover
+  slowest_hover : @charts.ItemHover
+  durations_hover : @charts.ItemHover
+  scatter_hover : @charts.ItemHover
   mut analysis_service : String?
   priv mut analysis_cache : Analysis?
   mut gestures : Int32
@@ -221,14 +221,14 @@ pub fn Playground::new(
   let start = (now_ms / SAMPLE_STEP_MS).floor() * SAMPLE_STEP_MS
   // Five minutes of history: a deploy, and an incident a minute later.
   let incident = (start - 120000.0, start - 95000.0)
-  let annotations : Array[@O11y.Annotation] = [
+  let annotations : Array[@charts.Annotation] = [
     { time: start - 200000.0, label: "deploy v2.14", },
     { time: incident.0, label: "incident #812", },
   ]
-  let traffic = @O11y.TimeSeriesStore::new(series=2, max_points=60000)
-  let latency = @O11y.TimeSeriesStore::new(series=3, max_points=60000)
-  let cpu = @O11y.TimeSeriesStore::new(series=4, max_points=60000)
-  let traffic_chart = @O11y.ChartEngine::new(
+  let traffic = @charts.TimeSeriesStore::new(series=2, max_points=60000)
+  let latency = @charts.TimeSeriesStore::new(series=3, max_points=60000)
+  let cpu = @charts.TimeSeriesStore::new(series=4, max_points=60000)
+  let traffic_chart = @charts.ChartEngine::new(
     ["requests", "errors"],
     window_ms=WINDOW_MS,
     unit="reqps",
@@ -236,7 +236,7 @@ pub fn Playground::new(
     mark=Area,
   )
   traffic_chart.set_soft_bounds(min=Some(0.0), max=None)
-  let latency_chart = @O11y.ChartEngine::new(
+  let latency_chart = @charts.ChartEngine::new(
     ["p50", "p95", "p99"],
     window_ms=WINDOW_MS,
     unit="ms",
@@ -246,14 +246,14 @@ pub fn Playground::new(
     annotations~,
   )
   latency_chart.set_soft_bounds(min=Some(0.0), max=None)
-  let cpu_chart = @O11y.ChartEngine::new(
+  let cpu_chart = @charts.ChartEngine::new(
     ["web-1", "web-2", "web-3", "web-4"],
     window_ms=WINDOW_MS,
     unit="percent",
   )
   cpu_chart.set_soft_bounds(min=Some(0.0), max=Some(100.0))
-  let walk = @O11y.TimeSeriesStore::new(series=1, max_points=10000000)
-  let walk_chart = @O11y.ChartEngine::new(["value"], mark=Area)
+  let walk = @charts.TimeSeriesStore::new(series=1, max_points=10000000)
+  let walk_chart = @charts.ChartEngine::new(["value"], mark=Area)
   let metrics = ServiceMetrics::new(seed=7, incidents=[incident])
   let log_feed = ServiceLogs::new(seed=11, incidents=[incident])
   let profile = @O11y.profile_from_folded(checkout_profile())
@@ -278,11 +278,11 @@ pub fn Playground::new(
     traffic_chart,
     latency_chart,
     cpu_chart,
-    spark_rate: @O11y.BatchMemo::new(),
-    spark_errors: @O11y.BatchMemo::new(),
-    spark_p99: @O11y.BatchMemo::new(),
-    spark_cpu: @O11y.BatchMemo::new(),
-    heat: @O11y.HeatmapStore::new(
+    spark_rate: @charts.BatchMemo::new(),
+    spark_errors: @charts.BatchMemo::new(),
+    spark_p99: @charts.BatchMemo::new(),
+    spark_cpu: @charts.BatchMemo::new(),
+    heat: @charts.HeatmapStore::new(
       step_ms=1000.0,
       min=5.0,
       max=5000.0,
@@ -294,7 +294,7 @@ pub fn Playground::new(
     walk,
     walk_chart,
     walk_size: 0,
-    heat_input: @O11y.Interaction::new(),
+    heat_input: @charts.Interaction::new(),
     heat_pointer: None,
     waterfall: @O11y.WaterfallView::new(
       @O11y.TraceModel::from_spans([]),
@@ -302,10 +302,10 @@ pub fn Playground::new(
       max_rows=30,
     ),
     flame: @O11y.FlameView::new(profile),
-    services_hover: @O11y.ItemHover::new(),
-    slowest_hover: @O11y.ItemHover::new(),
-    durations_hover: @O11y.ItemHover::new(),
-    scatter_hover: @O11y.ItemHover::new(),
+    services_hover: @charts.ItemHover::new(),
+    slowest_hover: @charts.ItemHover::new(),
+    durations_hover: @charts.ItemHover::new(),
+    scatter_hover: @charts.ItemHover::new(),
     analysis_service: None,
     analysis_cache: None,
     gestures: 0,
@@ -502,7 +502,7 @@ pub fn Playground::load_walk(self : Playground, n : Int32) -> Unit {
 pub fn Playground::group(
   self : Playground,
   id : ChartId,
-) -> Array[@O11y.ChartEngine] {
+) -> Array[@charts.ChartEngine] {
   match id {
     Walk => [self.walk_chart]
     _ => [self.traffic_chart, self.latency_chart, self.cpu_chart]
@@ -511,12 +511,15 @@ pub fn Playground::group(
 
 ///|
 /// Every time-series engine on the dashboard.
-pub fn Playground::all_engines(self : Playground) -> Array[@O11y.ChartEngine] {
+pub fn Playground::all_engines(self : Playground) -> Array[@charts.ChartEngine] {
   [self.traffic_chart, self.latency_chart, self.cpu_chart, self.walk_chart]
 }
 
 ///|
-pub fn Playground::engine(self : Playground, id : ChartId) -> @O11y.ChartEngine {
+pub fn Playground::engine(
+  self : Playground,
+  id : ChartId,
+) -> @charts.ChartEngine {
   match id {
     Traffic => self.traffic_chart
     Latency => self.latency_chart
@@ -616,7 +619,7 @@ pub fn Playground::chart_width(self : Playground, _id : ChartId) -> Double {
 /// (stat-card sparklines).
 pub fn Playground::recent(
   _self : Playground,
-  store : @O11y.TimeSeriesStore,
+  store : @charts.TimeSeriesStore,
   s : Int32,
 ) -> Array[Double] {
   let n = store.length()
@@ -632,13 +635,13 @@ pub fn Playground::recent(
 ///|
 fn Playground::spark_batch(
   self : Playground,
-  memo : @O11y.BatchMemo[(Int32, Bool)],
-  store : @O11y.TimeSeriesStore,
+  memo : @charts.BatchMemo[(Int32, Bool)],
+  store : @charts.TimeSeriesStore,
   series : Int32,
   color : @color.Color,
 ) -> Bytes {
   memo.get((store.version(), self.dark), fn() {
-    @O11y.render_sparkline(
+    @charts.render_sparkline(
       self.recent(store, series),
       { x: 1.0, y: 1.0, w: 108.0, h: 28.0, },
       color,
@@ -652,20 +655,20 @@ fn Playground::spark_batch(
 pub fn Playground::chart_rect(
   self : Playground,
   id : ChartId,
-) -> @chart.PlotRect {
-  @O11yUi.time_series_plot_rect(self.chart_width(id), self.chart_height())
+) -> @charts.PlotRect {
+  @charts_ui.time_series_plot_rect(self.chart_width(id), self.chart_height())
 }
 
 ///|
 /// Plot area of the latency heatmap (canvas coordinates).
-pub fn Playground::heat_rect(self : Playground) -> @chart.PlotRect {
-  @O11yUi.heatmap_rect(self.chart_width(Latency), self.chart_height())
+pub fn Playground::heat_rect(self : Playground) -> @charts.PlotRect {
+  @charts_ui.heatmap_rect(self.chart_width(Latency), self.chart_height())
 }
 
 ///|
 fn Playground::count_gestures(
   self : Playground,
-  intents : Array[@O11y.ChartIntent],
+  intents : Array[@charts.ChartIntent],
 ) -> Unit {
   for i in intents {
     match i {
@@ -791,7 +794,7 @@ fn Playground::apply(self : Playground, msg : Msg) -> Bool {
       let rect = self.chart_rect(id)
       let intents = self.engine(id).interaction().handle(ev, rect)
       self.count_gestures(intents)
-      @O11y.apply_intents(self.group(id), intents)
+      @charts.apply_intents(self.group(id), intents)
     }
     HeatInput(ev) => {
       let rect = self.heat_rect()
@@ -807,7 +810,7 @@ fn Playground::apply(self : Playground, msg : Msg) -> Bool {
         .handle(ev, rect)
         .filter(fn(i) { !(i is (Hover(_, _, _) | Leave)) })
       self.count_gestures(intents)
-      @O11y.apply_intents(self.group(Latency), intents) || moved
+      @charts.apply_intents(self.group(Latency), intents) || moved
     }
     TraceInput(ev) =>
       match

@@ -3,16 +3,18 @@
 import {
   "opraying/ui/Ui",
   "opraying/ui-core/UiHostCore",
-  "opraying/ui-core/UiCanvas",
   "opraying/ui-kit/UiKitReactive",
   "opraying/charts/ChartsCore" @chart,
+  "opraying/charts/ChartsUi" @charts_ui,
   "opraying/o11y/O11y" @o11y,
   "opraying/colors/Colors" @color,
 }
 
 import {
   "opraying/ui/Ui",
+  "opraying/ui-core/UiCanvas",
   "opraying/ui-core/UiHostCore",
+  "opraying/charts/ChartsCore" @chart,
   "opraying/o11y/O11y" @o11y,
   "opraying/o11y/O11yUi" @shell,
 } for "test"

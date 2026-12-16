@@ -4,7 +4,7 @@
 // sibling packages and only mount `playground_app` and forward ticks.
 import {
   "opraying/ui/Ui",
-  "opraying/ui-host/UiHostCore",
+  "opraying/ui-core/UiHostCore",
   "opraying/ui-native/UiNative",
   "opraying/ui-kit/UiKitReactive",
   "opraying/ui-kit/UiKitAuthoring",
@@ -12,9 +12,10 @@ import {
   "opraying/ui-kit/UiKitSkinCore",
   "opraying/tailwind/TailwindTokens",
   "opraying/colors/Colors" @color,
+  "opraying/charts/ChartsCore" @charts,
+  "opraying/charts/ChartsUi" @charts_ui,
   "opraying/o11y/O11y",
   "opraying/o11y/O11yUi",
-  "opraying/ui-kit/UiKitChart" @chart,
   "moonbitlang/core/math",
   "moonbitlang/core/double",
 }

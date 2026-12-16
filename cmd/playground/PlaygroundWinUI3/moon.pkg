@@ -3,7 +3,7 @@
 import {
   "moonbitlang/core/env",
   "moonbitlang/core/encoding/utf8",
-  "opraying/ui-host/UiHostCore",
+  "opraying/ui-core/UiHostCore",
   "opraying/ui-native/UiWinUI3",
   "opraying/win32/Win32Runtime",
   "opraying/win32/Roapi",

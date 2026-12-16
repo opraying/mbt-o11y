@@ -19,9 +19,9 @@ pub(all) enum WaterfallAction {
 ///|
 pub struct WaterfallView {
   priv mut model : TraceModel
-  priv view : Viewport1D
-  priv main : Interaction
-  priv overview : Interaction
+  priv view : @charts.Viewport1D
+  priv main : @charts.Interaction
+  priv overview : @charts.Interaction
   priv mut hover : Int32?
   priv mut pointer : (Double, Double)?
   /// Live overview brush, fractions of the trace extent.
@@ -30,16 +30,18 @@ pub struct WaterfallView {
   priv mut moving : (Double, Double)?
   /// Bumped whenever the shown model changes (memo key).
   priv mut gen : Int32
-  priv lanes : BatchMemo[(Int32, (Double, Double, Double, Double), ChartTheme)]
+  priv lanes : @charts.BatchMemo[
+    (Int32, (Double, Double, Double, Double), @charts.ChartTheme),
+  ]
   /// First shown row when the trace has more rows than `max_rows`.
   priv mut first : Int32
   /// Wheel travel not yet turned into whole rows.
   priv mut scroll_acc : Double
-  priv base : BatchMemo[
+  priv base : @charts.BatchMemo[
     (
       (Int32, Double, Double, String?),
       (Double, Double, Double, Double, Int32),
-      ChartTheme,
+      @charts.ChartTheme,
     ),
   ]
   label_width : Double
@@ -63,12 +65,14 @@ pub fn WaterfallView::new(
   let (t0, t1) = model.extent()
   {
     model,
-    view: Viewport1D::new(t0, t1, min_span_frac=1.0e-3),
-    main: Interaction::new(config={
-      ..InteractionConfig::default(),
+    view: @charts.Viewport1D::new(t0, t1, min_span_frac=1.0e-3),
+    main: @charts.Interaction::new(config={
+      ..@charts.InteractionConfig::default(),
       vertical_wheel: Scroll,
     }),
-    overview: Interaction::new(config=InteractionConfig::overview()),
+    overview: @charts.Interaction::new(
+      config=@charts.InteractionConfig::overview(),
+    ),
     hover: None,
     pointer: None,
     brush: None,
@@ -76,8 +80,8 @@ pub fn WaterfallView::new(
     gen: 0,
     first: 0,
     scroll_acc: 0.0,
-    base: BatchMemo::new(),
-    lanes: BatchMemo::new(),
+    base: @charts.BatchMemo::new(),
+    lanes: @charts.BatchMemo::new(),
     label_width,
     row_height,
     axis_height,
@@ -193,8 +197,8 @@ pub fn WaterfallView::height(self : WaterfallView) -> Double {
 /// The time-mapped part of a waterfall canvas `rect` (right of the labels).
 pub fn WaterfallView::bars_rect(
   self : WaterfallView,
-  rect : PlotRect,
-) -> PlotRect {
+  rect : @charts.PlotRect,
+) -> @charts.PlotRect {
   {
     x: rect.x + self.label_width,
     y: rect.y,
@@ -207,7 +211,7 @@ pub fn WaterfallView::bars_rect(
 /// Row index under canvas y.
 pub fn WaterfallView::row_at(
   self : WaterfallView,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
   y : Double,
 ) -> Int32? {
   let rel = y - rect.y - self.axis_height
@@ -238,7 +242,7 @@ fn WaterfallView::set_hover(self : WaterfallView, h : Int32?) -> Bool {
 pub fn WaterfallView::handle_input(
   self : WaterfallView,
   ev : @UiHostCore.InputEvent,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
 ) -> WaterfallAction {
   let bars = self.bars_rect(rect)
   let mut changed = false
@@ -293,7 +297,10 @@ pub fn WaterfallView::handle_input(
 
 ///|
 /// Overview strip geometry for a canvas of `width` x `height`.
-pub fn waterfall_overview_rect(width : Double, height : Double) -> PlotRect {
+pub fn waterfall_overview_rect(
+  width : Double,
+  height : Double,
+) -> @charts.PlotRect {
   { x: 0.0, y: 0.0, w: width, h: height, }
 }
 
@@ -304,7 +311,7 @@ pub fn waterfall_overview_rect(width : Double, height : Double) -> PlotRect {
 pub fn WaterfallView::handle_overview_input(
   self : WaterfallView,
   ev : @UiHostCore.InputEvent,
-  rect : PlotRect,
+  rect : @charts.PlotRect,
 ) -> Bool {
   let (e0, e1) = self.view.extent()
   let ext = (e1 - e0).max(1.0e-9)
@@ -382,27 +389,42 @@ pub fn WaterfallView::handle_overview_input(
 
 ///|
 /// Span readout under the pointer.
-pub fn WaterfallView::tooltip(self : WaterfallView) -> TooltipModel? {
+pub fn WaterfallView::tooltip(self : WaterfallView) -> @charts.TooltipModel? {
   guard (self.hover, self.pointer) is (Some(i), Some((x, y))) else {
     return None
   }
   let row = self.model.rows[i]
   let (t0, _) = self.model.extent()
   let rows = [
-    TooltipRow::detail("service", row.service),
-    TooltipRow::detail("duration", format_value(row.duration_ms, unit="ms")),
-    TooltipRow::detail("self time", format_value(row.self_ms, unit="ms")),
-    TooltipRow::detail(
-      "starts at",
-      "+" + format_value(row.start_ms - t0, unit="ms"),
+    @charts.TooltipRow::detail("service", row.service),
+    @charts.TooltipRow::detail(
+      "duration",
+      @charts.format_value(row.duration_ms, unit="ms"),
     ),
-    TooltipRow::detail("status", if row.is_error { "error" } else { "ok" }),
+    @charts.TooltipRow::detail(
+      "self time",
+      @charts.format_value(row.self_ms, unit="ms"),
+    ),
+    @charts.TooltipRow::detail(
+      "starts at",
+      "+" + @charts.format_value(row.start_ms - t0, unit="ms"),
+    ),
+    @charts.TooltipRow::detail(
+      "status",
+      if row.is_error {
+        "error"
+      } else {
+        "ok"
+      },
+    ),
   ]
   if row.on_critical_path {
-    rows.push(TooltipRow::detail("critical path", "yes"))
+    rows.push(@charts.TooltipRow::detail("critical path", "yes"))
   }
   if row.events.length() > 0 {
-    rows.push(TooltipRow::detail("events", row.events.length().to_string()))
+    rows.push(
+      @charts.TooltipRow::detail("events", row.events.length().to_string()),
+    )
   }
   Some({ x, y: Some(y), header: row.name, rows, })
 }
@@ -411,8 +433,8 @@ pub fn WaterfallView::tooltip(self : WaterfallView) -> TooltipModel? {
 /// Waterfall canvas batch for `rect` (the whole canvas).
 pub fn WaterfallView::render(
   self : WaterfallView,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
   selected_id~ : String? = None,
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = render_waterfall(
@@ -443,7 +465,7 @@ pub fn WaterfallView::render(
       (track_h - thumb_h) *
       self.first.to_double() /
       (total - self.visible_rows().to_double()).max(1.0)
-    let (r, g, b, _) = color_rgba(theme.muted)
+    let (r, g, b, _) = @charts.color_rgba(theme.muted)
     out.fill_round_rect(
       rect.x + rect.w - 5.0,
       thumb_y,
@@ -466,8 +488,8 @@ pub fn WaterfallView::render(
 /// window, the selection, the size or the theme change.
 pub fn WaterfallView::render_rows_bytes(
   self : WaterfallView,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
   selected_id~ : String? = None,
 ) -> Bytes {
   let (v0, v1) = self.view.range()
@@ -492,8 +514,8 @@ pub fn WaterfallView::render_rows_bytes(
 /// row.
 pub fn WaterfallView::render_hover(
   self : WaterfallView,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = @UiCanvas.DrawBatchBuilder::new()
   match self.hover {
@@ -501,7 +523,7 @@ pub fn WaterfallView::render_hover(
       let y = rect.y +
         self.axis_height +
         (i - self.first).to_double() * self.row_height
-      let (r, g, b, _) = color_rgba(theme.text)
+      let (r, g, b, _) = @charts.color_rgba(theme.text)
       out.fill_rect(rect.x, y, rect.w, self.row_height, r, g, b, a=0.06)
     }
     None => ()
@@ -516,8 +538,8 @@ pub fn WaterfallView::render_hover(
 /// `render_overview_window`).
 pub fn WaterfallView::render_overview(
   self : WaterfallView,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = @UiCanvas.DrawBatchBuilder::new()
   self.emit_overview_lanes(out, rect, theme)
@@ -529,8 +551,8 @@ pub fn WaterfallView::render_overview(
 /// The span lanes of the overview, memoized per trace, size and theme.
 pub fn WaterfallView::render_overview_lanes_bytes(
   self : WaterfallView,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
 ) -> Bytes {
   self.lanes.get((self.gen, (rect.x, rect.y, rect.w, rect.h), theme), fn() {
     let out = @UiCanvas.DrawBatchBuilder::new()
@@ -544,8 +566,8 @@ pub fn WaterfallView::render_overview_lanes_bytes(
 /// view change).
 pub fn WaterfallView::render_overview_window(
   self : WaterfallView,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = @UiCanvas.DrawBatchBuilder::new()
   self.emit_overview_window(out, rect, theme)
@@ -556,13 +578,13 @@ pub fn WaterfallView::render_overview_window(
 fn WaterfallView::emit_overview_lanes(
   self : WaterfallView,
   out : @UiCanvas.DrawBatchBuilder,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
 ) -> Unit {
   let (e0, e1) = self.view.extent()
   let ext = (e1 - e0).max(1.0e-9)
   let rows = self.model.rows
-  let (gr, gg, gb, ga) = color_rgba(theme.grid)
+  let (gr, gg, gb, ga) = @charts.color_rgba(theme.grid)
   out.fill_round_rect(
     rect.x,
     rect.y,
@@ -594,7 +616,7 @@ fn WaterfallView::emit_overview_lanes(
     }
   }
   let paint = fn(c : Int32) -> (Double, Double, Double, Double) {
-    color_rgba(if c >= pal_n { theme.error } else { theme.palette[c] })
+    @charts.color_rgba(if c >= pal_n { theme.error } else { theme.palette[c] })
   }
   let max_lanes = (inner_h / 0.75).floor().to_int().max(1)
   if n <= max_lanes {
@@ -669,15 +691,15 @@ fn WaterfallView::emit_overview_lanes(
 fn WaterfallView::emit_overview_window(
   self : WaterfallView,
   out : @UiCanvas.DrawBatchBuilder,
-  rect : PlotRect,
-  theme : ChartTheme,
+  rect : @charts.PlotRect,
+  theme : @charts.ChartTheme,
 ) -> Unit {
   let (e0, e1) = self.view.extent()
   let ext = (e1 - e0).max(1.0e-9)
   let (v0, v1) = self.view.range()
   let wx0 = rect.x + (v0 - e0) / ext * rect.w
   let wx1 = rect.x + (v1 - e0) / ext * rect.w
-  let (br, bgc, bb, _) = color_rgba(theme.surface)
+  let (br, bgc, bb, _) = @charts.color_rgba(theme.surface)
   if wx0 > rect.x {
     out.fill_rect(rect.x, rect.y, wx0 - rect.x, rect.h, br, bgc, bb, a=0.6)
   }
@@ -693,7 +715,7 @@ fn WaterfallView::emit_overview_window(
       a=0.6,
     )
   }
-  let (sr, sg, sb, _) = color_rgba(theme.selection)
+  let (sr, sg, sb, _) = @charts.color_rgba(theme.selection)
   if self.zoomed() {
     out.stroke_round_rect(
       wx0 + 0.5,

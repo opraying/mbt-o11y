@@ -6,7 +6,7 @@ import {
   "opraying/linux/GLib",
   "opraying/linux/Gtk",
   "opraying/ui-host/HostGtk",
-  "opraying/ui-host/UiHostCore",
+  "opraying/ui-core/UiHostCore",
   "opraying/ui-native/UiGtk",
   "opraying/o11y-playground/Playground" @app,
 }

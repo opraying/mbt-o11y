@@ -5,14 +5,11 @@ import {
   "opraying/charts/ChartsCore",
   "opraying/colors/Colors",
   "opraying/o11y/O11y",
-  "opraying/ui-core/UiCanvas",
   "opraying/ui-core/UiHostCore",
   "opraying/ui/Ui",
 }
 
 // Values
-pub fn[Msg, R] bar_chart(Array[(String, Double)], width? : Double, height? : Double, palette? : Array[@Colors.Color], bg? : @Colors.Color, id? : String) -> @Ui.ViewNode[Msg, R]
-
 pub fn[Msg, R] fill_canvas_node(String, on_resize? : ((Double, Double) -> Msg?)?) -> @Ui.ViewNode[Msg, R]
 
 pub fn[Msg, R] flame_graph_chart(@O11y.ProfileNode, width? : Double, row_h? : Double, highlight? : String, palette? : Array[@Colors.Color], id? : String) -> @Ui.ViewNode[Msg, R]
@@ -21,29 +18,9 @@ pub fn flame_rect(@O11y.FlameView, Double) -> @ChartsCore.PlotRect
 
 pub fn[Msg, R] flame_view_chart(@O11y.FlameView, width? : Double, theme? : @ChartsCore.ChartTheme, highlight? : String, on_input? : ((@UiHostCore.InputEvent) -> Msg?)?, id? : String) -> @Ui.ViewNode[Msg, R]
 
-pub fn[Msg, R] heatmap_chart(@ChartsCore.HeatmapStore, Double, Double, width? : Double, height? : Double, percentiles? : Array[Double], bg? : @Colors.Color, on_input? : ((@UiHostCore.InputEvent) -> Msg?)?, pointer? : (Double, Double)?, id? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn heatmap_rect(Double, Double) -> @ChartsCore.PlotRect
-
-pub fn[Msg, R] item_chart(@UiCanvas.DrawBatchBuilder, @ChartsCore.TooltipModel?, Double, Double, on_input? : ((@UiHostCore.InputEvent) -> Msg?)?, id? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn item_rect(Double, Double, left? : Double, bottom? : Double) -> @ChartsCore.PlotRect
-
 pub fn[Msg, R] log_list(Array[@O11y.LogEntry], width? : Double, row_height? : Double, selected_index? : Int32?, expanded_index? : Int32?, on_select? : ((Int32) -> Msg?)?, id? : String) -> @Ui.ViewNode[Msg, R]
 
 pub fn[Msg, R] log_volume_chart(@O11y.LogStore, Double, Double, width? : Double, height? : Double, bucket_count? : Int32, filter? : @O11y.LogFilter, bg? : @Colors.Color, id? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn[Msg, R] sparkline(Array[Double], @Colors.Color, width? : Double, height? : Double, min? : Double?, id? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn[Msg, R] sparkline_bytes(Bytes, width? : Double, height? : Double, id? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn[Msg, R] time_series_canvas(@ChartsCore.ChartEngine, width? : Double, height? : Double, theme? : @ChartsCore.ChartTheme, on_input? : ((@UiHostCore.InputEvent) -> Msg?)?, native_tooltip? : Bool, id? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn[Msg, R] time_series_chart(@ChartsCore.ChartEngine, width? : Double, height? : Double, theme? : @ChartsCore.ChartTheme, on_change? : (() -> Msg?)?, id? : String) -> @Ui.ViewNode[Msg, R]
-
-pub fn time_series_plot_rect(Double, Double) -> @ChartsCore.PlotRect
-
-pub fn[Msg, R] tooltip_card(@ChartsCore.TooltipModel, @ChartsCore.PlotRect, String) -> @Ui.ViewNode[Msg, R]
 
 pub fn[Msg, R] trace_list(Array[@O11y.TraceSummary], width? : Double, row_height? : Double, selected_trace_id? : String?, on_select? : ((String) -> Msg?)?, max_rows? : Int32, id? : String) -> @Ui.ViewNode[Msg, R]
 
