@@ -285,7 +285,7 @@ pub fn LogStore::histogram(
 /// Segment order bottom→top: debug, info, warn, error.
 pub fn render_log_volume(
   store : LogStore,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   t0 : Double,
   t1 : Double,
   bucket_count~ : Int32 = 48,

@@ -14,14 +14,15 @@ preferred_target = "native"
 
 supported_targets = "native+js"
 
-description = "Observability chart engines and components (time series, heatmap, flame graph, trace waterfall, donut, ranked bars, histogram, scatter, sparkline) on the standardized HDB1 canvas, sharing one pointer / wheel / pinch / keyboard interaction model, with a WebCanvas Canvas2D-style facade. Built on opraying/ui-kit primitives, opraying/tailwind design tokens and opraying/motion curves."
+description = "Observability domain engines (Logs, Trace Waterfall, Flame Graph, O11yUi shells) built cleanly on `opraying/charts` (`ChartsCore`/`ChartsUi`), `opraying/ui-core` (`HDB1` + `resize_enabled`), and `opraying/ui-kit` with zero OS FFI or `motion` dependencies."
 
 import {
   "opraying/colors@0.4.3",
   "opraying/reactive@0.1.8",
   "opraying/tailwind@0.5.13",
-  "opraying/motion@0.3.10",
   "opraying/ui@0.6.1",
-  "opraying/ui-host@0.1.69",
+  "opraying/ui-core@0.1.0",
   "opraying/ui-kit@0.7.33",
+  "opraying/caps-ui@0.1.0",
+  "opraying/charts@0.1.0",
 }

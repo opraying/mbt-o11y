@@ -67,7 +67,7 @@ pub fn FlameView::zoomed(self : FlameView) -> Bool {
 /// Frames laid out for `rect` at the current zoom, clipped to it.
 pub fn FlameView::frames(
   self : FlameView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
 ) -> Array[FlameFrame] {
   let (lo, hi) = self.view.range()
   let total = rect.w / (hi - lo).max(1.0e-9)
@@ -86,7 +86,7 @@ pub fn FlameView::frames(
 ///|
 fn FlameView::frame_at(
   self : FlameView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   x : Double,
   y : Double,
 ) -> FlameFrame? {
@@ -104,7 +104,7 @@ fn FlameView::frame_at(
 pub fn FlameView::handle_input(
   self : FlameView,
   ev : @UiHostCore.InputEvent,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
 ) -> FlameAction {
   let mut changed = false
   let mut pick : String? = None
@@ -198,7 +198,7 @@ fn fixed1(v : Double) -> String {
 ///|
 pub fn FlameView::render(
   self : FlameView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
   highlight~ : String = "",
 ) -> @UiCanvas.DrawBatchBuilder {

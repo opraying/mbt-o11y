@@ -2,12 +2,12 @@
 
 ## Architecture
 
-`opraying/o11y` splits pure data/rendering engines (`O11y`) from `Ui`-ready chart shells (`O11yUi`). All rendering targets the canonical HDB1 binary protocol (`opraying/ui-host/UiCanvas`), keeping data layers and interactive cursor/selection overlays separate.
+`opraying/o11y` splits observability domain engines (`O11y`) from `Ui`-ready component shells (`O11yUi`), built on shared `opraying/charts` and zero-FFI `opraying/ui-core` (`UiCanvas` HDB1).
 
 ## Packages
 
-- `opraying/o11y/O11y` (`native+js`): `TimeSeriesStore`, `ChartEngine`, `HeatmapStore`, `LogStore`, `TraceModel`, `ProfileNode`, `ChartTheme`, `render_plot`, `render_overlay`, `render_merged`, `render_bars`, `render_heatmap`, `render_flame`, `render_waterfall`, `render_log_volume`.
-- `opraying/o11y/O11yUi` (`native+js`): `time_series_chart`, `time_series_canvas`, `bar_chart`, `heatmap_chart`, `flame_graph_chart`, `trace_waterfall_chart`, `log_volume_chart`, `log_list`, `trace_list`, `sync_o11y_canvas`, `o11y_canvas_size`.
+- `opraying/o11y/O11y` (`native+js`): `LogStore`, `TraceModel`, `WaterfallView`, `FlameView`, `ProfileNode`, `render_flame`, `render_waterfall`, `render_log_volume`, plus `opraying/charts/ChartsCore` re-exports (`TimeSeriesStore`, `ChartEngine`, `HeatmapStore`, `ChartTheme`, `render_plot`, `render_overlay`, `render_merged`, `render_bars`, `render_heatmap`).
+- `opraying/o11y/O11yUi` (`native+js`): `time_series_chart`, `time_series_canvas`, `bar_chart`, `heatmap_chart`, `flame_graph_chart`, `trace_waterfall_chart`, `log_volume_chart`, `log_list`, `trace_list`, `fill_canvas_node`.
 
 ## Common Usage Patterns
 
@@ -26,11 +26,11 @@ let node = @O11yUi.time_series_chart(
 )
 ```
 
-- Use `@UiCanvas2D.Context2D::new()` (`opraying/ui-host/UiCanvas2D`) when writing custom HDB1 drawings with Canvas 2D calls (`begin_path`, `move_to`, `line_to`, `stroke`, `fill_text`, `to_bytes`).
+- Use `@UiCanvas2D.Context2D::new()` (`opraying/ui-core/UiCanvas2D`) when writing custom HDB1 drawings with Canvas 2D calls (`begin_path`, `move_to`, `line_to`, `stroke`, `fill_text`, `to_bytes`).
 
 ## Consumer Invariants & Pitfalls
 
 - **Register the canvas view**: `O11yUi` mounts onto `ui:custom:canvas`; register the host canvas plugin on your `UiHostSession` or `MockNativeHost` (`register_canvas_view` / `register_default_plugins`) before flushing.
 - **Keep plot and overlay passes separate**: call `render_plot` when data or viewport changes and `render_overlay` on pointer movement instead of rebuilding both on every hover event.
 - **Update pixel width before sampling**: call `engine.set_width_px(w)` so `TimeSeriesStore::trace` M4 downsampling matches the canvas width.
-- **Use `sync_o11y_canvas` for resize-driven redraws**: query `o11y_canvas_size(session, id)` when rendering directly into host sessions.
+- **Use declarative `resize_enabled` on fill canvases**: `fill_canvas_node(testid, on_resize=...)` receives host-reported `(width, height)` via `"resize"` events without coupling to `UiHostSession`.

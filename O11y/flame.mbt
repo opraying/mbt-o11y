@@ -422,7 +422,7 @@ pub fn matched_value(root : ProfileNode, query : String) -> Double {
 /// frames to 25% alpha; empty highlight shows everything at full alpha.
 pub fn render_flame(
   frames : Array[FlameFrame],
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   palette~ : Array[@color.Color] = [],
   highlight~ : String = "",
   text_color~ : @color.Color = @color.Color::rgba(r=255, g=255, b=255, a=255),
@@ -474,22 +474,6 @@ pub fn render_flame(
     }
   }
   out
-}
-
-///|
-pub fn flame_palette() -> Array[@color.Color] {
-  [
-    @color.Color::from_rgb_hex(0xE69F00U),
-    @color.Color::from_rgb_hex(0x56B4E9U),
-    @color.Color::from_rgb_hex(0x009E73U),
-    @color.Color::from_rgb_hex(0xF0E442U),
-    @color.Color::from_rgb_hex(0x0072B2U),
-    @color.Color::from_rgb_hex(0xD55E00U),
-    @color.Color::from_rgb_hex(0xCC79A7U),
-    @color.Color::from_rgb_hex(0xE76F51U),
-    @color.Color::from_rgb_hex(0x2A9D8FU),
-    @color.Color::from_rgb_hex(0x8ECAE6U),
-  ]
 }
 
 ///|

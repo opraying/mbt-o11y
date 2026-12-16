@@ -1,23 +1,18 @@
-// ViewNode component shells (`opraying/o11y/O11yUi`, `native+js`):
-// mount O11y engines onto the canonical `ui:custom:canvas` HDB1 node.
-// Gesture callbacks (pan/zoom/click) wire through host props + events;
-// TEA apps may instead wrap the returned node with UiNative.pan/on_zoom.
+// ViewNode component shells (`opraying/o11y/O11yUi`, `native+js`, zero `ui-host`):
+// mount O11y domain engines onto the canonical `ui:custom:canvas` HDB1 node.
 import {
   "opraying/ui/Ui",
-  "opraying/ui-host/UiHostCore",
-  "opraying/ui-host/UiHost",
-  "opraying/ui-host/UiCanvas",
+  "opraying/ui-core/UiHostCore",
+  "opraying/ui-core/UiCanvas",
   "opraying/ui-kit/UiKitReactive",
-  "opraying/ui-kit/UiKitChart" @chart,
+  "opraying/charts/ChartsCore" @chart,
   "opraying/o11y/O11y" @o11y,
   "opraying/colors/Colors" @color,
 }
 
 import {
   "opraying/ui/Ui",
-  "opraying/ui-host/UiHost",
-  "opraying/ui-host/UiHostCore",
-  "opraying/ui-host/HostTesting",
+  "opraying/ui-core/UiHostCore",
   "opraying/o11y/O11y" @o11y,
   "opraying/o11y/O11yUi" @shell,
 } for "test"

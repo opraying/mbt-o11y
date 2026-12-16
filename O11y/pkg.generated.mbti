@@ -3,12 +3,10 @@ package "opraying/o11y/O11y"
 
 import {
   "moonbitlang/core/debug",
+  "opraying/charts/ChartsCore",
   "opraying/colors/Colors",
-  "opraying/motion/MotionCurve",
-  "opraying/tailwind/TailwindTokens",
-  "opraying/ui-host/UiCanvas",
-  "opraying/ui-host/UiHostCore",
-  "opraying/ui-kit/UiKitChart",
+  "opraying/ui-core/UiCanvas",
+  "opraying/ui-core/UiHostCore",
 }
 
 // Values
@@ -20,23 +18,51 @@ pub const DIMMED_OPACITY : Double = 0.18
 
 pub const SERIES_STROKE_WIDTH : Double = 1.5
 
-pub fn[T : ChartTarget] apply_intents(Array[T], Array[ChartIntent]) -> Bool
+pub fn[T : @ChartsCore.ChartTarget] apply_intents(Array[T], Array[@ChartsCore.ChartIntent]) -> Bool
+
+pub fn build_area_batch(@ChartsCore.PlotRect, Array[Double], Array[Double]?, Array[Double], curve? : @ChartsCore.CurveKind, fill_color? : @Colors.Color) -> Bytes
+
+pub fn build_bar_batch(@ChartsCore.PlotRect, Array[@ChartsCore.BarDatum], @ChartsCore.BandScale, @ChartsCore.LinearScale, baseline? : Double) -> Bytes
+
+pub fn build_line_batch(@ChartsCore.PlotRect, Array[Double], Array[Double], curve? : @ChartsCore.CurveKind, stroke_color? : @Colors.Color, stroke_width? : Double) -> Bytes
+
+pub fn build_pie_batch(Double, Double, Double, Double, Array[@ChartsCore.PieSlice]) -> Bytes
+
+pub fn color_rgba(@Colors.Color) -> (Double, Double, Double, Double)
+
+pub fn compute_curve(Array[(Double, Double)], @ChartsCore.CurveKind) -> Array[@ChartsCore.CurveSegment]
 
 pub fn dark_palette() -> Array[@Colors.Color]
 
 pub fn default_palette() -> Array[@Colors.Color]
 
-pub fn donut_angles(Array[DonutDatum]) -> Array[(Double, Double)]
+pub fn donut_angles(Array[@ChartsCore.DonutDatum]) -> Array[(Double, Double)]
 
-pub fn donut_hit(Array[DonutDatum], @UiKitChart.PlotRect, Double, Double, inner? : Double) -> Int32?
+pub fn donut_hit(Array[@ChartsCore.DonutDatum], @ChartsCore.PlotRect, Double, Double, inner? : Double) -> Int32?
 
-pub fn donut_tooltip(Array[DonutDatum], @UiKitChart.PlotRect, ItemHover, ChartTheme, unit? : String) -> TooltipModel?
+pub fn donut_tooltip(Array[@ChartsCore.DonutDatum], @ChartsCore.PlotRect, @ChartsCore.ItemHover, @ChartsCore.ChartTheme, unit? : String) -> @ChartsCore.TooltipModel?
 
-pub fn emit_area_wash(@UiCanvas.DrawBatchBuilder, @UiKitChart.PlotRect, Array[Double], Array[Double], @Colors.Color, start_opacity? : Double, end_opacity? : Double) -> Unit
+pub fn downsample_lttb(Array[Double], Array[Double], Int32) -> (Array[Double], Array[Double])
 
-pub fn emit_overlay(@UiCanvas.DrawBatchBuilder, ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme, tooltip? : Bool) -> Unit
+pub fn downsample_minmax(Array[Double], Array[Double], Int32) -> (Array[Double], Array[Double])
 
-pub fn emit_plot(@UiCanvas.DrawBatchBuilder, ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> Unit
+pub fn emit_area_ops(@UiCanvas.DrawBatchBuilder, @ChartsCore.PlotRect, Array[Double], Array[Double]?, Array[Double], curve? : @ChartsCore.CurveKind, fill_color? : @Colors.Color) -> Unit
+
+pub fn emit_area_wash(@UiCanvas.DrawBatchBuilder, @ChartsCore.PlotRect, Array[Double], Array[Double], @Colors.Color, start_opacity? : Double, end_opacity? : Double) -> Unit
+
+pub fn emit_axis_ops(@UiCanvas.DrawBatchBuilder, @ChartsCore.PlotRect, @ChartsCore.AxisOrientation, Array[@ChartsCore.Tick], style? : @ChartsCore.AxisStyle) -> Unit
+
+pub fn emit_bar_ops(@UiCanvas.DrawBatchBuilder, @ChartsCore.PlotRect, Array[@ChartsCore.BarDatum], @ChartsCore.BandScale, @ChartsCore.LinearScale, baseline? : Double) -> Unit
+
+pub fn emit_grid_ops(@UiCanvas.DrawBatchBuilder, @ChartsCore.PlotRect, Array[@ChartsCore.Tick], Array[@ChartsCore.Tick], @Colors.Color, stroke_width? : Double) -> Unit
+
+pub fn emit_line_ops(@UiCanvas.DrawBatchBuilder, @ChartsCore.PlotRect, Array[Double], Array[Double], curve? : @ChartsCore.CurveKind, stroke_color? : @Colors.Color, stroke_width? : Double) -> Unit
+
+pub fn emit_overlay(@UiCanvas.DrawBatchBuilder, @ChartsCore.ChartEngine, @ChartsCore.PlotRect, theme? : @ChartsCore.ChartTheme, tooltip? : Bool) -> Unit
+
+pub fn emit_pie_ops(@UiCanvas.DrawBatchBuilder, Double, Double, Double, Double, Array[@ChartsCore.PieSlice]) -> Unit
+
+pub fn emit_plot(@UiCanvas.DrawBatchBuilder, @ChartsCore.ChartEngine, @ChartsCore.PlotRect, theme? : @ChartsCore.ChartTheme) -> Unit
 
 pub fn estimate_text_width(String, Double) -> Double
 
@@ -52,17 +78,19 @@ pub fn format_time_clock(Double) -> String
 
 pub fn format_value(Double, unit? : String) -> String
 
-pub fn heatmap_tooltip(HeatmapStore, @UiKitChart.PlotRect, HeatmapView, Double, Double, unit? : String) -> TooltipModel?
+pub fn heatmap_tooltip(@ChartsCore.HeatmapStore, @ChartsCore.PlotRect, @ChartsCore.HeatmapView, Double, Double, unit? : String) -> @ChartsCore.TooltipModel?
 
-pub fn histogram_hit(Histogram, @UiKitChart.PlotRect, Double, Double) -> Int32?
+pub fn histogram_hit(@ChartsCore.Histogram, @ChartsCore.PlotRect, Double, Double) -> Int32?
 
-pub fn histogram_of(Array[Double], bins? : Int32, log? : Bool) -> Histogram
+pub fn histogram_of(Array[Double], bins? : Int32, log? : Bool) -> @ChartsCore.Histogram
 
-pub fn histogram_tooltip(Histogram, @UiKitChart.PlotRect, ItemHover, ChartTheme, unit? : String) -> TooltipModel?
+pub fn histogram_tooltip(@ChartsCore.Histogram, @ChartsCore.PlotRect, @ChartsCore.ItemHover, @ChartsCore.ChartTheme, unit? : String) -> @ChartsCore.TooltipModel?
 
 pub fn log_window(Array[LogEntry], first_row? : Int32, row_count? : Int32) -> Array[LogEntry]
 
 pub fn matched_value(ProfileNode, String) -> Double
+
+pub fn pie_layout(Array[Double], Array[@Colors.Color], pad? : Double) -> Array[@ChartsCore.PieSlice]
 
 pub fn profile_depth(ProfileNode) -> Int32
 
@@ -72,187 +100,59 @@ pub fn profile_from_stacks(Array[(Array[String], Double)]) -> ProfileNode
 
 pub fn quantile(Array[Double], Double) -> Double
 
-pub fn ranked_hit(Array[RankedBar], @UiKitChart.PlotRect, Double, Double, label_width? : Double) -> Int32?
+pub fn ranked_hit(Array[@ChartsCore.RankedBar], @ChartsCore.PlotRect, Double, Double, label_width? : Double) -> Int32?
 
-pub fn ranked_tooltip(Array[RankedBar], @UiKitChart.PlotRect, ItemHover, ChartTheme, unit? : String, label_width? : Double) -> TooltipModel?
+pub fn ranked_tooltip(Array[@ChartsCore.RankedBar], @ChartsCore.PlotRect, @ChartsCore.ItemHover, @ChartsCore.ChartTheme, unit? : String, label_width? : Double) -> @ChartsCore.TooltipModel?
 
-pub fn render_bars(Array[(String, Double)], @UiKitChart.PlotRect, palette? : Array[@Colors.Color], bg? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+pub fn render_bars(Array[(String, Double)], @ChartsCore.PlotRect, palette? : Array[@Colors.Color], bg? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_donut(Array[DonutDatum], @UiKitChart.PlotRect, ChartTheme, hover? : Int32?, inner? : Double, unit? : String, caption? : String) -> @UiCanvas.DrawBatchBuilder
+pub fn render_donut(Array[@ChartsCore.DonutDatum], @ChartsCore.PlotRect, @ChartsCore.ChartTheme, hover? : Int32?, inner? : Double, unit? : String, caption? : String) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_flame(Array[FlameFrame], @UiKitChart.PlotRect, palette? : Array[@Colors.Color], highlight? : String, text_color? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+pub fn render_flame(Array[FlameFrame], @ChartsCore.PlotRect, palette? : Array[@Colors.Color], highlight? : String, text_color? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_heatmap(HeatmapStore, @UiKitChart.PlotRect, HeatmapView, bg? : @Colors.Color, pct_colors? : Array[@Colors.Color]) -> @UiCanvas.DrawBatchBuilder
+pub fn render_heatmap(@ChartsCore.HeatmapStore, @ChartsCore.PlotRect, @ChartsCore.HeatmapView, bg? : @Colors.Color, pct_colors? : Array[@Colors.Color]) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_histogram(Histogram, @UiKitChart.PlotRect, ChartTheme, hover? : Int32?, unit? : String, markers? : Array[(String, Double)], color? : @Colors.Color?) -> @UiCanvas.DrawBatchBuilder
+pub fn render_histogram(@ChartsCore.Histogram, @ChartsCore.PlotRect, @ChartsCore.ChartTheme, hover? : Int32?, unit? : String, markers? : Array[(String, Double)], color? : @Colors.Color?) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_log_volume(LogStore, @UiKitChart.PlotRect, Double, Double, bucket_count? : Int32, filter? : LogFilter, bg? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+pub fn render_log_volume(LogStore, @ChartsCore.PlotRect, Double, Double, bucket_count? : Int32, filter? : LogFilter, bg? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_merged(ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> @UiCanvas.DrawBatchBuilder
+pub fn render_merged(@ChartsCore.ChartEngine, @ChartsCore.PlotRect, theme? : @ChartsCore.ChartTheme) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_overlay(ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme, tooltip? : Bool) -> @UiCanvas.DrawBatchBuilder
+pub fn render_overlay(@ChartsCore.ChartEngine, @ChartsCore.PlotRect, theme? : @ChartsCore.ChartTheme, tooltip? : Bool) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_plot(ChartEngine, @UiKitChart.PlotRect, theme? : ChartTheme) -> @UiCanvas.DrawBatchBuilder
+pub fn render_plot(@ChartsCore.ChartEngine, @ChartsCore.PlotRect, theme? : @ChartsCore.ChartTheme) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_ranked_bars(Array[RankedBar], @UiKitChart.PlotRect, ChartTheme, hover? : Int32?, unit? : String, label_width? : Double) -> @UiCanvas.DrawBatchBuilder
+pub fn render_ranked_bars(Array[@ChartsCore.RankedBar], @ChartsCore.PlotRect, @ChartsCore.ChartTheme, hover? : Int32?, unit? : String, label_width? : Double) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_scatter(Array[ScatterPoint], ScatterView, @UiKitChart.PlotRect, ChartTheme, hover? : Int32?, unit? : String) -> @UiCanvas.DrawBatchBuilder
+pub fn render_scatter(Array[@ChartsCore.ScatterPoint], @ChartsCore.ScatterView, @ChartsCore.PlotRect, @ChartsCore.ChartTheme, hover? : Int32?, unit? : String) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_sparkline(Array[Double], @UiKitChart.PlotRect, @Colors.Color, min? : Double?) -> @UiCanvas.DrawBatchBuilder
+pub fn render_sparkline(Array[Double], @ChartsCore.PlotRect, @Colors.Color, min? : Double?) -> @UiCanvas.DrawBatchBuilder
 
-pub fn render_waterfall(TraceModel, @UiKitChart.PlotRect, label_width? : Double, row_height? : Double, first_row? : Int32, row_count? : Int32, selected_id? : String?, fade_non_critical? : Bool, minimap_height? : Double, right_gutter? : Double, segmented? : Bool, palette? : Array[@Colors.Color], view? : (Double, Double)?, hover_row? : Int32?, axis_height? : Double, bg? : @Colors.Color, label_color? : @Colors.Color, error_color? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
+pub fn render_waterfall(TraceModel, @ChartsCore.PlotRect, label_width? : Double, row_height? : Double, first_row? : Int32, row_count? : Int32, selected_id? : String?, fade_non_critical? : Bool, minimap_height? : Double, right_gutter? : Double, segmented? : Bool, palette? : Array[@Colors.Color], view? : (Double, Double)?, hover_row? : Int32?, axis_height? : Double, bg? : @Colors.Color, label_color? : @Colors.Color, error_color? : @Colors.Color) -> @UiCanvas.DrawBatchBuilder
 
-pub fn scatter_hit(Array[ScatterPoint], ScatterView, @UiKitChart.PlotRect, Double, Double) -> Int32?
+pub fn scatter_hit(Array[@ChartsCore.ScatterPoint], @ChartsCore.ScatterView, @ChartsCore.PlotRect, Double, Double) -> Int32?
 
-pub fn scatter_position(ScatterView, @UiKitChart.PlotRect, ScatterPoint) -> (Double, Double)
+pub fn scatter_position(@ChartsCore.ScatterView, @ChartsCore.PlotRect, @ChartsCore.ScatterPoint) -> (Double, Double)
 
-pub fn scatter_tooltip(Array[ScatterPoint], ScatterView, @UiKitChart.PlotRect, ItemHover, ChartTheme, unit? : String) -> TooltipModel?
+pub fn scatter_tooltip(Array[@ChartsCore.ScatterPoint], @ChartsCore.ScatterView, @ChartsCore.PlotRect, @ChartsCore.ItemHover, @ChartsCore.ChartTheme, unit? : String) -> @ChartsCore.TooltipModel?
 
-pub fn scatter_view_of(Array[ScatterPoint], log_y? : Bool) -> ScatterView
+pub fn scatter_view_of(Array[@ChartsCore.ScatterPoint], log_y? : Bool) -> @ChartsCore.ScatterView
 
 pub fn sort_profile(ProfileNode) -> Unit
 
 pub fn summarize_traces(Array[Span]) -> Array[TraceSummary]
 
-pub fn tooltip_model(ChartEngine, @UiKitChart.PlotRect, ChartTheme) -> TooltipModel?
+pub fn tooltip_model(@ChartsCore.ChartEngine, @ChartsCore.PlotRect, @ChartsCore.ChartTheme) -> @ChartsCore.TooltipModel?
 
 pub fn top_functions(ProfileNode, limit? : Int32) -> Array[(String, Double, Double)]
 
-pub fn waterfall_overview_rect(Double, Double) -> @UiKitChart.PlotRect
+pub fn truncate_label(String, Int32) -> String
+
+pub fn waterfall_overview_rect(Double, Double) -> @ChartsCore.PlotRect
 
 // Errors
 
 // Types and methods
-#derive(Eq, @debug.Debug)
-pub(all) struct Annotation {
-  time : Double
-  label : String
-}
-
-pub struct BatchMemo[K] {
-  // private fields
-}
-pub fn[K] BatchMemo::builds(Self[K]) -> Int32
-pub fn[K : Eq] BatchMemo::get(Self[K], K, () -> Bytes) -> Bytes
-pub fn[K] BatchMemo::invalidate(Self[K]) -> Unit
-pub fn[K] BatchMemo::new() -> Self[K]
-
-pub struct ChartEngine {
-  // private fields
-}
-pub fn ChartEngine::advance(Self, Double) -> Bool
-pub fn ChartEngine::annotations(Self) -> Array[Annotation]
-pub fn ChartEngine::attach(Self, TimeSeriesStore) -> Unit
-pub fn ChartEngine::back(Self) -> Bool
-pub fn ChartEngine::begin_selection(Self, Double) -> Unit
-pub fn ChartEngine::can_back(Self) -> Bool
-pub fn ChartEngine::clear_cursor(Self) -> Unit
-pub fn ChartEngine::clear_selection(Self) -> Unit
-pub fn ChartEngine::cursor_frac(Self) -> Double?
-pub fn ChartEngine::cursor_index(Self) -> Int32
-pub fn ChartEngine::cursor_values(Self) -> Array[Double?]
-pub fn ChartEngine::end_selection(Self, Double) -> Unit
-pub fn ChartEngine::focus(Self) -> Int32?
-pub fn ChartEngine::following(Self) -> Bool
-pub fn ChartEngine::handle_input(Self, @UiHostCore.InputEvent, @UiKitChart.PlotRect) -> Bool
-pub fn ChartEngine::interaction(Self) -> Interaction
-pub fn ChartEngine::is_animating(Self) -> Bool
-pub fn ChartEngine::mark(Self) -> ChartMark
-pub fn ChartEngine::move_cursor_to_frac(Self, Double) -> Unit
-pub fn ChartEngine::new(Array[String], interaction? : InteractionConfig, window_ms? : Double, thresholds? : Array[Threshold], unit? : String, annotations? : Array[Annotation], mark? : ChartMark, motion? : @MotionCurve.Curve) -> Self
-pub fn ChartEngine::pan_by(Self, Double, record? : Bool) -> Unit
-pub fn ChartEngine::plot_batch(Self, @UiKitChart.PlotRect, ChartTheme) -> Bytes
-pub fn ChartEngine::plot_damage(Self) -> @UiCanvas.CanvasDamage
-pub fn ChartEngine::reset(Self) -> Unit
-pub fn ChartEngine::selection_fracs(Self) -> (Double, Double)?
-pub fn ChartEngine::series(Self) -> Array[SeriesMeta]
-pub fn ChartEngine::series_opacity(Self, Int32) -> Double
-pub fn ChartEngine::set_focus(Self, Int32?) -> Unit
-pub fn ChartEngine::set_mark(Self, ChartMark) -> Unit
-pub fn ChartEngine::set_motion(Self, @MotionCurve.Curve) -> Unit
-pub fn ChartEngine::set_range(Self, Double, Double) -> Unit
-pub fn ChartEngine::set_soft_bounds(Self, min~ : Double?, max~ : Double?) -> Unit
-pub fn ChartEngine::set_unit(Self, String) -> Unit
-pub fn ChartEngine::set_width_px(Self, Int32) -> Unit
-pub fn ChartEngine::step_cursor(Self, Int32) -> Unit
-pub fn ChartEngine::store(Self) -> TimeSeriesStore?
-pub fn ChartEngine::sync_follow(Self) -> Unit
-pub fn ChartEngine::target_y_range(Self) -> (Double, Double)
-pub fn ChartEngine::thresholds(Self) -> Array[Threshold]
-pub fn ChartEngine::toggle_series(Self, Int32) -> Unit
-pub fn ChartEngine::unit(Self) -> String
-pub fn ChartEngine::viewport(Self) -> (Double, Double)
-pub fn ChartEngine::width_px(Self) -> Int32
-pub fn ChartEngine::y_range(Self) -> (Double, Double)
-pub fn ChartEngine::zoom_at(Self, Double, Double, record? : Bool) -> Unit
-pub impl ChartTarget for ChartEngine
-
-#derive(Eq, @debug.Debug)
-pub(all) enum ChartIntent {
-  Hover(Double, Double, Double)
-  Leave
-  GestureStart
-  Pan(Double)
-  Zoom(Double, Double)
-  Brush(Double, Double)
-  BrushEnd(Double, Double)
-  BrushCancel
-  Scroll(Double)
-  Click(Double, Double, Int32, @UiHostCore.InputModifiers)
-  Step(Int32)
-  Reset
-  Back
-  Latest
-  Focus(Bool)
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) enum ChartMark {
-  Line
-  Area
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) struct ChartTheme {
-  background : @Colors.Color
-  text : @Colors.Color
-  muted : @Colors.Color
-  grid : @Colors.Color
-  cursor : @Colors.Color
-  selection : @Colors.Color
-  error : @Colors.Color
-  surface : @Colors.Color
-  border : @Colors.Color
-  palette : Array[@Colors.Color]
-  series : SeriesColors
-}
-pub fn ChartTheme::dark() -> Self
-pub fn ChartTheme::default() -> Self
-pub fn ChartTheme::from_design(@TailwindTokens.DesignSystemSpec, dark? : Bool) -> Self
-pub fn ChartTheme::series_color(Self, Int32) -> @Colors.Color
-pub fn ChartTheme::with_palette(Self, Array[@Colors.Color]) -> Self
-
-pub(all) struct DonutDatum {
-  label : String
-  value : Double
-  color : @Colors.Color?
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) enum DragAction {
-  Pan
-  Brush
-  Nothing
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) struct Exemplar {
-  time : Double
-  value : Double
-  id : String
-  is_error : Bool
-}
-
 #derive(Eq, @debug.Debug)
 pub(all) enum FlameAction {
   Idle
@@ -277,77 +177,15 @@ pub struct FlameView {
   row_h : Double
   // private fields
 }
-pub fn FlameView::frames(Self, @UiKitChart.PlotRect) -> Array[FlameFrame]
-pub fn FlameView::handle_input(Self, @UiHostCore.InputEvent, @UiKitChart.PlotRect) -> FlameAction
+pub fn FlameView::frames(Self, @ChartsCore.PlotRect) -> Array[FlameFrame]
+pub fn FlameView::handle_input(Self, @UiHostCore.InputEvent, @ChartsCore.PlotRect) -> FlameAction
 pub fn FlameView::height(Self) -> Double
 pub fn FlameView::new(ProfileNode, row_h? : Double) -> Self
 pub fn FlameView::range(Self) -> (Double, Double)
-pub fn FlameView::render(Self, @UiKitChart.PlotRect, ChartTheme, highlight? : String) -> @UiCanvas.DrawBatchBuilder
+pub fn FlameView::render(Self, @ChartsCore.PlotRect, @ChartsCore.ChartTheme, highlight? : String) -> @UiCanvas.DrawBatchBuilder
 pub fn FlameView::set_root(Self, ProfileNode) -> Unit
-pub fn FlameView::tooltip(Self) -> TooltipModel?
+pub fn FlameView::tooltip(Self) -> @ChartsCore.TooltipModel?
 pub fn FlameView::zoomed(Self) -> Bool
-
-pub struct HeatmapStore {
-  // private fields
-}
-pub fn HeatmapStore::add(Self, Double, Double) -> Unit
-pub fn HeatmapStore::add_exemplar(Self, Exemplar) -> Unit
-pub fn HeatmapStore::bucket_count(Self, Int64, Int32) -> Int32
-pub fn HeatmapStore::bucket_fraction(Self, Int32) -> Double
-pub fn HeatmapStore::bucket_of(Self, Double) -> Int32
-pub fn HeatmapStore::buckets(Self) -> Int32
-pub fn HeatmapStore::column_total(Self, Int64) -> Int32
-pub fn HeatmapStore::exemplar_at(Self, Int64, Int32) -> Exemplar?
-pub fn HeatmapStore::new(step_ms? : Double, min? : Double, max? : Double, buckets? : Int32, max_columns? : Int32) -> Self
-pub fn HeatmapStore::percentile(Self, Int64, Double) -> Double?
-pub fn HeatmapStore::render_bytes(Self, @UiKitChart.PlotRect, HeatmapView, bg? : @Colors.Color, pct_colors? : Array[@Colors.Color]) -> Bytes
-pub fn HeatmapStore::step_ms(Self) -> Double
-pub fn HeatmapStore::value_at_fraction(Self, Double) -> Double
-
-#derive(Eq, @debug.Debug)
-pub(all) struct HeatmapView {
-  x0 : Double
-  x1 : Double
-  percentiles : Array[Double]
-}
-
-pub(all) struct Histogram {
-  edges : Array[Double]
-  counts : Array[Int32]
-}
-
-pub struct Interaction {
-  // private fields
-}
-pub fn Interaction::config(Self) -> InteractionConfig
-pub fn Interaction::dragging(Self) -> Bool
-pub fn Interaction::focused(Self) -> Bool
-pub fn Interaction::handle(Self, @UiHostCore.InputEvent, @UiKitChart.PlotRect) -> Array[ChartIntent]
-pub fn Interaction::new(config? : InteractionConfig) -> Self
-pub fn Interaction::pointer(Self) -> (Double, Double)?
-
-#derive(Eq, @debug.Debug)
-pub(all) struct InteractionConfig {
-  drag : DragAction
-  shift_drag : DragAction
-  vertical_wheel : VerticalWheel
-  double_click_resets : Bool
-  click_slop : Double
-  key_pan : Double
-  key_zoom : Double
-  wheel_zoom_rate : Double
-}
-pub fn InteractionConfig::default() -> Self
-pub fn InteractionConfig::overview() -> Self
-
-pub struct ItemHover {
-  // private fields
-}
-pub fn ItemHover::clear(Self) -> Unit
-pub fn ItemHover::handle(Self, @UiHostCore.InputEvent, @UiKitChart.PlotRect, Int32, (Double, Double) -> Int32?) -> PickAction
-pub fn ItemHover::hovered(Self) -> Int32?
-pub fn ItemHover::new() -> Self
-pub fn ItemHover::pointer(Self) -> (Double, Double)?
 
 #derive(Eq, @debug.Debug)
 pub(all) struct LogBucket {
@@ -402,13 +240,6 @@ pub fn LogStore::recent(Self, count? : Int32) -> Array[LogEntry]
 pub fn LogStore::set_entries(Self, Array[LogEntry]) -> Unit
 
 #derive(Eq, @debug.Debug)
-pub(all) enum PickAction {
-  Idle
-  Redraw
-  Pick(Int32)
-}
-
-#derive(Eq, @debug.Debug)
 pub(all) struct ProfileNode {
   name : String
   mut value : Double
@@ -416,45 +247,6 @@ pub(all) struct ProfileNode {
 }
 pub fn ProfileNode::make(String) -> Self
 pub fn ProfileNode::self_value(Self) -> Double
-
-pub(all) struct RankedBar {
-  label : String
-  value : Double
-  details : Array[(String, String)]
-  color : @Colors.Color?
-}
-
-pub(all) struct ScatterPoint {
-  x : Double
-  y : Double
-  id : String
-  label : String
-  is_error : Bool
-}
-
-pub(all) struct ScatterView {
-  x0 : Double
-  x1 : Double
-  y_max : Double
-  log_y : Bool
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) struct SeriesColors {
-  p50 : @Colors.Color
-  p95 : @Colors.Color
-  p99 : @Colors.Color
-  errors : @Colors.Color
-  throughput : @Colors.Color
-  ok : @Colors.Color
-}
-
-#derive(Eq, @debug.Debug)
-pub(all) struct SeriesMeta {
-  label : String
-  show : Bool
-  span_gaps : Bool
-}
 
 #derive(Eq, @debug.Debug)
 pub(all) struct Span {
@@ -475,55 +267,6 @@ pub(all) struct SpanEvent {
   name : String
   is_error : Bool
 }
-
-#derive(Eq, @debug.Debug)
-pub(all) struct Threshold {
-  value : Double
-  label : String
-  dash : Bool
-}
-
-pub struct TimeSeriesStore {
-  // private fields
-}
-pub fn TimeSeriesStore::append(Self, Double, Array[Double]) -> Unit
-pub fn TimeSeriesStore::append_batch(Self, Array[Double], Array[Array[Double]]) -> Unit
-pub fn TimeSeriesStore::clear(Self) -> Unit
-pub fn TimeSeriesStore::extent_range(Self, Int32, Double, Double) -> (Double, Double)
-pub fn TimeSeriesStore::length(Self) -> Int32
-pub fn TimeSeriesStore::lower_bound(Self, Double) -> Int32
-pub fn TimeSeriesStore::nearest(Self, Double) -> Int32
-pub fn TimeSeriesStore::new(series? : Int32, max_points? : Int32) -> Self
-pub fn TimeSeriesStore::range_minmax(Self, Int32, Int32, Int32) -> (Double, Double, Int32, Int32)
-pub fn TimeSeriesStore::series_count(Self) -> Int32
-pub fn TimeSeriesStore::set_data(Self, Array[Double], Array[Array[Double]]) -> Unit
-pub fn TimeSeriesStore::set_data_owned(Self, Array[Double], Array[Array[Double]]) -> Unit
-pub fn TimeSeriesStore::trace(Self, Int32, Double, Double, Double, Double, Int32, span_gaps? : Bool) -> (Array[Double], Array[Double])
-pub fn TimeSeriesStore::upper_bound(Self, Double) -> Int32
-pub fn TimeSeriesStore::version(Self) -> Int32
-pub fn TimeSeriesStore::window_sig(Self, Double, Double) -> (Int32, Int32, Double, Double)
-pub fn TimeSeriesStore::x(Self, Int32) -> Double
-pub fn TimeSeriesStore::y(Self, Int32, Int32) -> Double
-
-#derive(Eq, @debug.Debug)
-pub(all) struct TooltipModel {
-  x : Double
-  y : Double?
-  header : String
-  rows : Array[TooltipRow]
-}
-pub fn TooltipModel::origin(Self, @UiKitChart.PlotRect, Double, h? : Double) -> (Double, Double)
-pub fn TooltipModel::size(Self, font_size? : Double) -> (Double, Double)
-
-#derive(Eq, @debug.Debug)
-pub(all) struct TooltipRow {
-  color : @Colors.Color?
-  label : String
-  value : String
-  opacity : Double
-}
-pub fn TooltipRow::detail(String, String) -> Self
-pub fn TooltipRow::series(@Colors.Color, String, String, opacity? : Double) -> Self
 
 pub struct TraceModel {
   // private fields
@@ -546,31 +289,6 @@ pub(all) struct TraceSummary {
   start_ms : Double
   is_error : Bool
 }
-
-#derive(Eq, @debug.Debug)
-pub(all) enum VerticalWheel {
-  Zoom
-  Scroll
-  Ignore
-}
-
-pub struct Viewport1D {
-  // private fields
-}
-pub fn Viewport1D::apply(Self, ChartIntent) -> Bool
-pub fn Viewport1D::at(Self, Double) -> Double
-pub fn Viewport1D::back(Self) -> Bool
-pub fn Viewport1D::extent(Self) -> (Double, Double)
-pub fn Viewport1D::frac(Self, Double) -> Double
-pub fn Viewport1D::is_full(Self) -> Bool
-pub fn Viewport1D::new(Double, Double, min_span_frac? : Double) -> Self
-pub fn Viewport1D::pan(Self, Double) -> Unit
-pub fn Viewport1D::range(Self) -> (Double, Double)
-pub fn Viewport1D::record(Self) -> Unit
-pub fn Viewport1D::reset(Self) -> Unit
-pub fn Viewport1D::set(Self, Double, Double) -> Unit
-pub fn Viewport1D::set_extent(Self, Double, Double) -> Unit
-pub fn Viewport1D::zoom_at(Self, Double, Double) -> Unit
 
 #derive(Eq, @debug.Debug)
 pub(all) enum WaterfallAction {
@@ -605,32 +323,114 @@ pub struct WaterfallView {
   max_rows : Int32
   // private fields
 }
-pub fn WaterfallView::bars_rect(Self, @UiKitChart.PlotRect) -> @UiKitChart.PlotRect
+pub fn WaterfallView::bars_rect(Self, @ChartsCore.PlotRect) -> @ChartsCore.PlotRect
 pub fn WaterfallView::first_row(Self) -> Int32
-pub fn WaterfallView::handle_input(Self, @UiHostCore.InputEvent, @UiKitChart.PlotRect) -> WaterfallAction
-pub fn WaterfallView::handle_overview_input(Self, @UiHostCore.InputEvent, @UiKitChart.PlotRect) -> Bool
+pub fn WaterfallView::handle_input(Self, @UiHostCore.InputEvent, @ChartsCore.PlotRect) -> WaterfallAction
+pub fn WaterfallView::handle_overview_input(Self, @UiHostCore.InputEvent, @ChartsCore.PlotRect) -> Bool
 pub fn WaterfallView::height(Self) -> Double
 pub fn WaterfallView::hover_row(Self) -> Int32?
 pub fn WaterfallView::model(Self) -> TraceModel
 pub fn WaterfallView::new(TraceModel, label_width? : Double, row_height? : Double, axis_height? : Double, right_gutter? : Double, max_rows? : Int32) -> Self
-pub fn WaterfallView::render(Self, @UiKitChart.PlotRect, ChartTheme, selected_id? : String?) -> @UiCanvas.DrawBatchBuilder
-pub fn WaterfallView::render_hover(Self, @UiKitChart.PlotRect, ChartTheme) -> @UiCanvas.DrawBatchBuilder
-pub fn WaterfallView::render_overview(Self, @UiKitChart.PlotRect, ChartTheme) -> @UiCanvas.DrawBatchBuilder
-pub fn WaterfallView::render_overview_lanes_bytes(Self, @UiKitChart.PlotRect, ChartTheme) -> Bytes
-pub fn WaterfallView::render_overview_window(Self, @UiKitChart.PlotRect, ChartTheme) -> @UiCanvas.DrawBatchBuilder
-pub fn WaterfallView::render_rows_bytes(Self, @UiKitChart.PlotRect, ChartTheme, selected_id? : String?) -> Bytes
+pub fn WaterfallView::render(Self, @ChartsCore.PlotRect, @ChartsCore.ChartTheme, selected_id? : String?) -> @UiCanvas.DrawBatchBuilder
+pub fn WaterfallView::render_hover(Self, @ChartsCore.PlotRect, @ChartsCore.ChartTheme) -> @UiCanvas.DrawBatchBuilder
+pub fn WaterfallView::render_overview(Self, @ChartsCore.PlotRect, @ChartsCore.ChartTheme) -> @UiCanvas.DrawBatchBuilder
+pub fn WaterfallView::render_overview_lanes_bytes(Self, @ChartsCore.PlotRect, @ChartsCore.ChartTheme) -> Bytes
+pub fn WaterfallView::render_overview_window(Self, @ChartsCore.PlotRect, @ChartsCore.ChartTheme) -> @UiCanvas.DrawBatchBuilder
+pub fn WaterfallView::render_rows_bytes(Self, @ChartsCore.PlotRect, @ChartsCore.ChartTheme, selected_id? : String?) -> Bytes
 pub fn WaterfallView::reveal_row(Self, Int32) -> Unit
-pub fn WaterfallView::row_at(Self, @UiKitChart.PlotRect, Double) -> Int32?
+pub fn WaterfallView::row_at(Self, @ChartsCore.PlotRect, Double) -> Int32?
 pub fn WaterfallView::scrollable(Self) -> Bool
 pub fn WaterfallView::set_model(Self, TraceModel) -> Unit
 pub fn WaterfallView::time_range(Self) -> (Double, Double)
-pub fn WaterfallView::tooltip(Self) -> TooltipModel?
+pub fn WaterfallView::tooltip(Self) -> @ChartsCore.TooltipModel?
 pub fn WaterfallView::visible_rows(Self) -> Int32
 pub fn WaterfallView::zoomed(Self) -> Bool
 
 // Type aliases
+pub using @ChartsCore {type Annotation}
+
+pub using @ChartsCore {type AxisOrientation}
+
+pub using @ChartsCore {type AxisStyle}
+
+pub using @ChartsCore {type BandScale}
+
+pub using @ChartsCore {type BarDatum}
+
+pub using @ChartsCore {type BatchMemo}
+
+pub using @ChartsCore {type ChartCurve}
+
+pub using @ChartsCore {type ChartEngine}
+
+pub using @ChartsCore {type ChartIntent}
+
+pub using @ChartsCore {type ChartMark}
+
+pub using @ChartsCore {type ChartTheme}
+
+pub using @ChartsCore {type CurveKind}
+
+pub using @ChartsCore {type CurveSegment}
+
+pub using @ChartsCore {type DonutDatum}
+
+pub using @ChartsCore {type DragAction}
+
+pub using @ChartsCore {type Exemplar}
+
+pub using @ChartsCore {type HeatmapStore}
+
+pub using @ChartsCore {type HeatmapView}
+
+pub using @ChartsCore {type Histogram}
+
+pub using @ChartsCore {type Interaction}
+
+pub using @ChartsCore {type InteractionConfig}
+
+pub using @ChartsCore {type ItemHover}
+
+pub using @ChartsCore {type LinearScale}
+
+pub using @ChartsCore {type LogScale}
+
+pub using @ChartsCore {type PickAction}
+
+pub using @ChartsCore {type PieSlice}
+
+pub using @ChartsCore {type PlotRect}
+
+pub using @ChartsCore {type PointScale}
+
+pub using @ChartsCore {type RankedBar}
+
+pub using @ChartsCore {type ScatterPoint}
+
+pub using @ChartsCore {type ScatterView}
+
+pub using @ChartsCore {type SeriesColors}
+
+pub using @ChartsCore {type SeriesMeta}
+
+pub using @ChartsCore {type SymLogScale}
+
+pub using @ChartsCore {type Threshold}
+
+pub using @ChartsCore {type Tick}
+
+pub using @ChartsCore {type TimeScale}
+
+pub using @ChartsCore {type TimeSeriesStore}
+
+pub using @ChartsCore {type TooltipModel}
+
+pub using @ChartsCore {type TooltipRow}
+
+pub using @ChartsCore {type VerticalWheel}
+
+pub using @ChartsCore {type Viewport1D}
+
+pub using @ChartsCore {trait ChartTarget}
 
 // Traits
-pub(open) trait ChartTarget {
-  fn apply(Self, ChartIntent) -> Bool
-}

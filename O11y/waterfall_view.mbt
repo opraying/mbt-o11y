@@ -193,8 +193,8 @@ pub fn WaterfallView::height(self : WaterfallView) -> Double {
 /// The time-mapped part of a waterfall canvas `rect` (right of the labels).
 pub fn WaterfallView::bars_rect(
   self : WaterfallView,
-  rect : @chart.PlotRect,
-) -> @chart.PlotRect {
+  rect : PlotRect,
+) -> PlotRect {
   {
     x: rect.x + self.label_width,
     y: rect.y,
@@ -207,7 +207,7 @@ pub fn WaterfallView::bars_rect(
 /// Row index under canvas y.
 pub fn WaterfallView::row_at(
   self : WaterfallView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   y : Double,
 ) -> Int32? {
   let rel = y - rect.y - self.axis_height
@@ -238,7 +238,7 @@ fn WaterfallView::set_hover(self : WaterfallView, h : Int32?) -> Bool {
 pub fn WaterfallView::handle_input(
   self : WaterfallView,
   ev : @UiHostCore.InputEvent,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
 ) -> WaterfallAction {
   let bars = self.bars_rect(rect)
   let mut changed = false
@@ -293,10 +293,7 @@ pub fn WaterfallView::handle_input(
 
 ///|
 /// Overview strip geometry for a canvas of `width` x `height`.
-pub fn waterfall_overview_rect(
-  width : Double,
-  height : Double,
-) -> @chart.PlotRect {
+pub fn waterfall_overview_rect(width : Double, height : Double) -> PlotRect {
   { x: 0.0, y: 0.0, w: width, h: height, }
 }
 
@@ -307,7 +304,7 @@ pub fn waterfall_overview_rect(
 pub fn WaterfallView::handle_overview_input(
   self : WaterfallView,
   ev : @UiHostCore.InputEvent,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
 ) -> Bool {
   let (e0, e1) = self.view.extent()
   let ext = (e1 - e0).max(1.0e-9)
@@ -414,7 +411,7 @@ pub fn WaterfallView::tooltip(self : WaterfallView) -> TooltipModel? {
 /// Waterfall canvas batch for `rect` (the whole canvas).
 pub fn WaterfallView::render(
   self : WaterfallView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
   selected_id~ : String? = None,
 ) -> @UiCanvas.DrawBatchBuilder {
@@ -469,7 +466,7 @@ pub fn WaterfallView::render(
 /// window, the selection, the size or the theme change.
 pub fn WaterfallView::render_rows_bytes(
   self : WaterfallView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
   selected_id~ : String? = None,
 ) -> Bytes {
@@ -495,7 +492,7 @@ pub fn WaterfallView::render_rows_bytes(
 /// row.
 pub fn WaterfallView::render_hover(
   self : WaterfallView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = @UiCanvas.DrawBatchBuilder::new()
@@ -519,7 +516,7 @@ pub fn WaterfallView::render_hover(
 /// `render_overview_window`).
 pub fn WaterfallView::render_overview(
   self : WaterfallView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = @UiCanvas.DrawBatchBuilder::new()
@@ -532,7 +529,7 @@ pub fn WaterfallView::render_overview(
 /// The span lanes of the overview, memoized per trace, size and theme.
 pub fn WaterfallView::render_overview_lanes_bytes(
   self : WaterfallView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
 ) -> Bytes {
   self.lanes.get((self.gen, (rect.x, rect.y, rect.w, rect.h), theme), fn() {
@@ -547,7 +544,7 @@ pub fn WaterfallView::render_overview_lanes_bytes(
 /// view change).
 pub fn WaterfallView::render_overview_window(
   self : WaterfallView,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
 ) -> @UiCanvas.DrawBatchBuilder {
   let out = @UiCanvas.DrawBatchBuilder::new()
@@ -559,7 +556,7 @@ pub fn WaterfallView::render_overview_window(
 fn WaterfallView::emit_overview_lanes(
   self : WaterfallView,
   out : @UiCanvas.DrawBatchBuilder,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
 ) -> Unit {
   let (e0, e1) = self.view.extent()
@@ -672,7 +669,7 @@ fn WaterfallView::emit_overview_lanes(
 fn WaterfallView::emit_overview_window(
   self : WaterfallView,
   out : @UiCanvas.DrawBatchBuilder,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   theme : ChartTheme,
 ) -> Unit {
   let (e0, e1) = self.view.extent()

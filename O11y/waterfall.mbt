@@ -325,32 +325,13 @@ fn hash_str(s : String) -> Int32 {
 }
 
 ///|
-/// Truncate `s` to about `max_chars` characters with an ellipsis.
-fn truncate_label(s : String, max_chars : Int32) -> String {
-  if max_chars <= 0 {
-    return ""
-  }
-  let sb = StringBuilder()
-  let mut n = 0
-  for c in s {
-    if n >= max_chars - 1 {
-      sb.write_string("…")
-      return sb.to_string()
-    }
-    sb.write_char(c)
-    n = n + 1
-  }
-  sb.to_string()
-}
-
-///|
 /// Render the visible row window of the waterfall into `rect`.
 /// `label_width` reserves the left gutter for span names; the remaining
 /// width maps the trace extent linearly. Non-critical bars are faded
 /// unless `fade_non_critical` is false.
 pub fn render_waterfall(
   model : TraceModel,
-  rect : @chart.PlotRect,
+  rect : PlotRect,
   label_width~ : Double = 180.0,
   row_height~ : Double = 18.0,
   first_row~ : Int32 = 0,
@@ -413,7 +394,7 @@ pub fn render_waterfall(
   if axis_height > 0.0 {
     // Time axis of the shown window, offsets from the trace start; light
     // guides run down through the rows.
-    let scale = @chart.LinearScale::new(t0 - trace_t0, t1 - trace_t0)
+    let scale = LinearScale::new(t0 - trace_t0, t1 - trace_t0)
     let ticks = scale.ticks((bar_w_total / 90.0).floor().to_int().max(2))
     let rows_bottom = bars_top +
       (first_row.max(0) + row_count.max(0)).min(model.rows.length()).to_double() *

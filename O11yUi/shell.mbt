@@ -755,54 +755,30 @@ pub fn[Msg, R] log_volume_chart(
 }
 
 ///|
-/// Bare canvas node that fills its container (flex-grown, no fixed
-/// width/height/batch props). The host must call `sync_o11y_canvas`
-/// after layout (e.g. from an after-flush hook) to push a batch built
-/// at the node's actual frame size. Lookup is by `testid`.
-pub fn[Msg, R] fill_canvas_node(testid : String) -> @Ui.ViewNode[Msg, R] {
-  let b : @Ui.ViewBuilder[Msg, R] = @Ui.ViewBuilder::make("ui:custom:canvas")
-  b
-  .prop_str("testid", testid)
-  .prop_str("class", "flex-1 min-w-0 w-full h-full")
-  .to_node()
-}
-
-///|
-/// Size the canvas node `id` is drawn at: its laid-out frame, else what the
-/// host reports in the canvas `stats` reply. Hosts that leave layout to the
-/// platform (the browser lays DOM canvases out) never give the node a
-/// frame, but their canvas still knows its size. `None` while the node
-/// has no size anywhere (not laid out yet, panel hidden).
-pub fn[Node] o11y_canvas_size(
-  session : @UiHost.UiHostSession[Node],
-  id : Int32,
-) -> (Double, Double)? {
-  guard session.get_node(id) is Some(live) && !live.disposed else {
-    return None
-  }
-  match live.last_frame {
-    Some(r) if r.w > 0.0 && r.h > 0.0 => return Some((r.w, r.h))
-    _ => ()
-  }
-  match session.run_op("stats", target_id=id) {
-    Ok(Str(json)) => @UiCanvas.canvas_stats_size(json)
-    _ => None
-  }
-}
-
-///|
-/// Rebuild the batch for the canvas node identified by `testid` at its
-/// current size (`o11y_canvas_size`) and push it via the `set_batch` op.
-/// No-ops when the node is not mounted or has no size yet (the common
-/// case when its panel is inactive).
-pub fn[Node] sync_o11y_canvas(
-  session : @UiHost.UiHostSession[Node],
+/// Declarative canvas node that fills its container and opts into native `"resize"`
+/// events (`resize_enabled=true`), decoupling canvas apps from `UiHostSession`.
+pub fn[Msg, R] fill_canvas_node(
   testid : String,
-  build : (Double, Double) -> Bytes,
-) -> Unit {
-  guard session.find_node_by_testid(testid) is Some(id) else { return }
-  guard o11y_canvas_size(session, id) is Some((w, h)) else { return }
-  ignore(session.run_op("set_batch", target_id=id, arg=Bytes(build(w, h))))
+  on_resize~ : ((Double, Double) -> Msg?)? = None,
+) -> @Ui.ViewNode[Msg, R] {
+  let mut b : @Ui.ViewBuilder[Msg, R] = @Ui.ViewBuilder::make(
+    "ui:custom:canvas",
+  )
+  b = b
+    .prop_str("testid", testid)
+    .prop_str("class", "flex-1 min-w-0 w-full h-full")
+    .prop_bool("resize_enabled", true)
+  match on_resize {
+    Some(cb) =>
+      b = b.on_ex("resize", fn(ev) {
+        match decode_xy_csv(ev.value()) {
+          Some((w, h)) => cb(w, h)
+          None => None
+        }
+      })
+    None => ()
+  }
+  b.to_node()
 }
 
 ///|
