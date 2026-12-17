@@ -8,3 +8,6 @@ pre-commit:
     check:
       glob: "*.{mbt,mbti,pkg,mod}"
       run: export PATH="$HOME/.moon/bin:$PATH"; if [ -z "${MOON_WORK:-}" ] && [ -f "$HOME/.cache/mbt/workspaces/core/env.sh" ]; then set -a; source "$HOME/.cache/mbt/workspaces/core/env.sh"; set +a; fi; moon check --deny-warn
+    mx-check:
+      glob: "examples/**"
+      run: export PATH="$HOME/.moon/bin:$HOME/.local/bin:$PATH"; if command -v mx >/dev/null 2>&1; then mx check -C examples/playground; fi

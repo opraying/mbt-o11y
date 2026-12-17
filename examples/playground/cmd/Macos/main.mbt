@@ -1,6 +1,6 @@
 ///|
 /// Command line:
-///   PlaygroundAppKit.exe [--tab metrics|logs|traces|profiles|analysis]
+///   Macos.exe [--tab metrics|logs|traces|profiles|analysis]
 ///                        [--light] [--paused] [--width W] [--height H]
 ///                        [--fps N] [--smoke-test [--screenshots DIR]]
 ///                        [--perf [--perf-filter S] [--perf-loops N]]

@@ -52,5 +52,8 @@ jobs:
       prerelease: ${{ github.event.inputs.prerelease == 'true' }}
       create_release: true
       accept_ms_license: true
+      apple_runner: ubuntu
+      darwin_sdk_repo: opraying/darwin-sdk-cache
+      darwin_sdk_tag: xcode-26.6
       moon_registry_url: ${{ github.event.inputs.moon_registry_url || vars.MOON_REGISTRY_URL }}
     secrets: inherit

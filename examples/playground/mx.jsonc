@@ -12,12 +12,12 @@
   },
   "entry": {
     "model": "native",
-    "macos": "PlaygroundAppKit",
-    "ios": "PlaygroundIOS",
-    "android": "PlaygroundAndroid",
-    "linux": "PlaygroundGtk",
-    "windows": "PlaygroundWinUI3",
-    "web": "PlaygroundWeb"
+    "macos": "cmd/Macos",
+    "ios": "cmd/Ios",
+    "android": "cmd/Android",
+    "linux": "cmd/Linux",
+    "windows": "cmd/Windows",
+    "web": "cmd/Web"
   },
   "capabilities": {
     "allow": ["network.client"]

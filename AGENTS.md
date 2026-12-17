@@ -8,7 +8,7 @@ Observability domain engines and components (`opraying/o11y`, `supported_targets
 | --- | --- |
 | `O11y/` | Pure engines (no ViewNode, zero FFI): columnar time-series store, chart viewport engine, HDB1 plot/overlay renderers, heatmap, flame graph, trace waterfall, log store + volume histogram |
 | `O11yUi/` | ViewNode component shells mounting engines onto `ui:custom:canvas`, with pan/zoom gesture callbacks |
-| `examples/playground/` | Separate dev-only module `opraying/o11y-playground` (never published, `.moonignore`d): live dashboard over seeded feeds (`Playground`, `native+js`) and its macOS window + `--smoke-test` (`PlaygroundAppKit`). Attach as a workspace member via `--extra-member` |
+| `examples/playground/` | Separate dev-only module `opraying/o11y-playground` (never published, `.moonignore`d): live dashboard over seeded feeds (`Playground`, `native+js`) and its macOS window + `--smoke-test` (`cmd/Macos`). Attach as a workspace member via `--extra-member` |
 | `scripts/` | `ci.sh`, `check-fmt.sh`, `setup-env.sh`, `pack-sdk.sh` |
 | `README.md`, `CHANGELOG.md` | Human introduction and release notes |
 
@@ -36,8 +36,8 @@ Observability domain engines and components (`opraying/o11y`, `supported_targets
 | R5 | Formatting check | `./scripts/check-fmt.sh` | skipping the format check |
 | R6 | Full CI gate (**once** at end) | `./scripts/ci.sh` | running `ci.sh` per save |
 | R7 | Consumer SDK tarball | `./scripts/pack-sdk.sh --check` | packing without `--check` |
-| R8 | Playground check + tests (workspace env, from `examples/playground`) | `moon check --deny-warn --target native Playground PlaygroundAppKit && moon check --deny-warn --target js Playground && moon test --target native Playground && moon test --target js Playground` | adding `ui-native`/`objc2` to the library `moon.mod` |
-| R9 | Live GUI check (from `examples/playground`) | `moon build --target native PlaygroundAppKit` then run the exe with `--smoke-test --screenshots ../../scratchpad/playground` | screenshots outside `scratchpad/` |
+| R8 | Playground check + tests (workspace env, from `examples/playground`) | `moon check --deny-warn --target native Playground cmd/Macos && moon check --deny-warn --target js Playground && moon test --target native Playground && moon test --target js Playground` | adding `ui-native`/`objc2` to the library `moon.mod` |
+| R9 | Live GUI check (from `examples/playground`) | `moon build --target native cmd/Macos` then run the exe with `--smoke-test --screenshots ../../scratchpad/playground` | screenshots outside `scratchpad/` |
 | R14 | Clean rebuild if needed | `moon clean && ./scripts/ci.sh` | deleting `_build/` mid-loop |
 
 ## Guardrails
