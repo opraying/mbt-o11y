@@ -1,0 +1,56 @@
+name: example-release
+
+on:
+  push:
+    tags: ["playground-v*"]
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Targets to release ('auto' reads cmd/playground/mx.jsonc [entry])"
+        required: false
+        type: string
+        default: "auto"
+      tag:
+        description: "Release tag (empty = v<version> from mx.jsonc or git tag)"
+        required: false
+        type: string
+        default: ""
+      deploy_pages:
+        description: "Deploy Web preview to GitHub Pages"
+        required: false
+        type: boolean
+        default: true
+      prerelease:
+        description: "Mark GitHub Release as prerelease"
+        required: false
+        type: boolean
+        default: false
+      moon_registry_url:
+        description: "Optional custom MoonBit registry URL (defaults to repository variable MOON_REGISTRY_URL)"
+        required: false
+        type: string
+        default: ""
+
+concurrency:
+  group: example-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+jobs:
+  release:
+    uses: opraying/mbt-xtool/.github/workflows/release-app.yml@main
+    with:
+      project_dir: "cmd/playground"
+      manifest: cmd/playground/mx.jsonc
+      tag: ${{ github.event.inputs.tag }}
+      targets: ${{ github.event.inputs.targets || 'auto' }}
+      deploy_pages: ${{ github.event.inputs.deploy_pages != 'false' }}
+      prerelease: ${{ github.event.inputs.prerelease == 'true' }}
+      create_release: true
+      accept_ms_license: true
+      moon_registry_url: ${{ github.event.inputs.moon_registry_url || vars.MOON_REGISTRY_URL }}
+    secrets: inherit
