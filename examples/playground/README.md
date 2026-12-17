@@ -3,7 +3,7 @@
 A live checkout-service dashboard that drives every `opraying/o11y` component
 from seeded synthetic feeds, in a native window or a browser. Development-only: this
 directory is its own module (`opraying/o11y-playground`), is excluded from the
-published `opraying/o11y` archive (`.moonignore` → `/cmd/`), and depends on
+published `opraying/o11y` archive (`.moonignore` → `/examples/`), and depends on
 `opraying/ui-native` and the platform bindings (`objc2`, `linux`, `win32`,
 `jni`, `js`) so the library itself does not.
 
@@ -32,9 +32,9 @@ Header: tabs, Light/Dark, Pause/Resume (paused data backfills on resume), Reset 
 The module is a workspace member (attach it once):
 
 ```bash
-mbt-workspace ws init <your usual flags> --extra-member <path-to>/mbt-o11y/cmd/playground
+mbt-workspace ws init <your usual flags> --extra-member <path-to>/mbt-o11y/examples/playground
 source "$HOME/.cache/mbt/workspaces/core/env.sh"
-cd cmd/playground
+cd examples/playground
 moon build --target native PlaygroundAppKit
 "$HOLT_MOON_TARGET/native/debug/build/opraying/o11y-playground/PlaygroundAppKit/PlaygroundAppKit.exe"
 ```

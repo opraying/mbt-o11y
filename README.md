@@ -52,7 +52,7 @@ let batch : Bytes = ctx.to_bytes()
 
 ## Playground
 
-`cmd/playground` is a separate, unpublished module with a live dashboard that runs every component on synthetic metrics, logs, traces and a CPU profile in a native window; see [its README](cmd/playground/README.md).
+`examples/playground` is a separate, unpublished module with a live dashboard that runs every component on synthetic metrics, logs, traces and a CPU profile in a native window; see [its README](examples/playground/README.md).
 
 ## Changelog & License
 

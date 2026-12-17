@@ -8,7 +8,7 @@ Observability domain engines and components (`opraying/o11y`, `supported_targets
 | --- | --- |
 | `O11y/` | Pure engines (no ViewNode, zero FFI): columnar time-series store, chart viewport engine, HDB1 plot/overlay renderers, heatmap, flame graph, trace waterfall, log store + volume histogram |
 | `O11yUi/` | ViewNode component shells mounting engines onto `ui:custom:canvas`, with pan/zoom gesture callbacks |
-| `cmd/playground/` | Separate dev-only module `opraying/o11y-playground` (never published, `.moonignore`d): live dashboard over seeded feeds (`Playground`, `native+js`) and its macOS window + `--smoke-test` (`PlaygroundAppKit`). Attach as a workspace member via `--extra-member` |
+| `examples/playground/` | Separate dev-only module `opraying/o11y-playground` (never published, `.moonignore`d): live dashboard over seeded feeds (`Playground`, `native+js`) and its macOS window + `--smoke-test` (`PlaygroundAppKit`). Attach as a workspace member via `--extra-member` |
 | `scripts/` | `ci.sh`, `check-fmt.sh`, `setup-env.sh`, `pack-sdk.sh` |
 | `README.md`, `CHANGELOG.md` | Human introduction and release notes |
 
@@ -17,9 +17,9 @@ Observability domain engines and components (`opraying/o11y`, `supported_targets
 - **Zero FFI in the engines**: `O11y` is pure MoonBit (`native+js`, no ViewNode, no OS/DOM imports); they must compile with `moon check --deny-warn` and pass tests on both targets.
 - **HDB1 is the wire format**: renderers emit canonical HDB1 batches through `opraying/ui-core/UiCanvas`; the user-facing Canvas 2D API over the same batches is `opraying/ui-core/UiCanvas2D`. Data and overlay batches stay separate so pointer movement never re-renders the data layer (`plot_batch` caches it; `ChartsUi` stacks plot canvas, overlay canvas and tooltip card in a `ui:zstack`).
 - **Design system first**: chart colors come from `opraying/charts` (`ChartTheme::from_design` over tailwind tokens) and transitions from `ChartCurve` (`ChartEngine::advance`); strokes, dashes, gradients and text alignment use HDB1 paths and `TextAlign`, never hand-rolled rect / segment approximations.
-- **Dependency boundary**: depend only on the declared modules in `moon.mod` (`colors`, `reactive`, `ui`, `ui-core`, `ui-kit`, `tailwind`, `caps-ui`, `charts`; zero `ui-host`, zero `motion`, zero OS FFI). The `O11yUi` shells mount onto `ui:custom:canvas` using declarative `resize_enabled` `"resize"` events and take input as the host's raw `InputEvent` stream (`input_enabled` on the canvas leaf, never on a container); gesture recognition lives in `O11y` (`Interaction`, `ItemHover`) so every chart shares it. Host-specific demo code (window, timers, `ui-native`, `objc2`) lives only in the `cmd/playground` module.
+- **Dependency boundary**: depend only on the declared modules in `moon.mod` (`colors`, `reactive`, `ui`, `ui-core`, `ui-kit`, `tailwind`, `caps-ui`, `charts`; zero `ui-host`, zero `motion`, zero OS FFI). The `O11yUi` shells mount onto `ui:custom:canvas` using declarative `resize_enabled` `"resize"` events and take input as the host's raw `InputEvent` stream (`input_enabled` on the canvas leaf, never on a container); gesture recognition lives in `O11y` (`Interaction`, `ItemHover`) so every chart shares it. Host-specific demo code (window, timers, `ui-native`, `objc2`) lives only in the `examples/playground` module.
 - **Frame cost follows pixels, not data**: renderers reduce to the plot width before emitting (M4 traces, pixel-column bands, merged heatmap cells, per-pixel overview lanes); expensive layers are memoized by their inputs (`plot_batch`, `BatchMemo`) and hover redraws only a thin layer; long lists render one screenful (`WaterfallView max_rows`). Measure perf-sensitive changes with the playground's `--perf` / `--perf-live` before and after.
-- **Every component is in the playground**: a new or changed `O11yUi` component gets a panel in `cmd/playground` and a step in its `--smoke-test`.
+- **Every component is in the playground**: a new or changed `O11yUi` component gets a panel in `examples/playground` and a step in its `--smoke-test`.
 - **Descriptions & comments**: name only this module, its declared dependencies, and its own concepts. No references to external projects, source repositories, or upstream file paths in descriptions, comments, or fixtures.
 - **Single-process checking & loop bans**: run one `moon check --deny-warn` invocation per target; never loop `for p in ...; moon check "$p"`, never `rm -rf _build` as a first move, and never run `ci.sh` per save.
 - **No machine-local paths or credentials**: resolve tools via `PATH` and `MOON_HOME`.
@@ -36,8 +36,8 @@ Observability domain engines and components (`opraying/o11y`, `supported_targets
 | R5 | Formatting check | `./scripts/check-fmt.sh` | skipping the format check |
 | R6 | Full CI gate (**once** at end) | `./scripts/ci.sh` | running `ci.sh` per save |
 | R7 | Consumer SDK tarball | `./scripts/pack-sdk.sh --check` | packing without `--check` |
-| R8 | Playground check + tests (workspace env, from `cmd/playground`) | `moon check --deny-warn --target native Playground PlaygroundAppKit && moon check --deny-warn --target js Playground && moon test --target native Playground && moon test --target js Playground` | adding `ui-native`/`objc2` to the library `moon.mod` |
-| R9 | Live GUI check (from `cmd/playground`) | `moon build --target native PlaygroundAppKit` then run the exe with `--smoke-test --screenshots ../../scratchpad/playground` | screenshots outside `scratchpad/` |
+| R8 | Playground check + tests (workspace env, from `examples/playground`) | `moon check --deny-warn --target native Playground PlaygroundAppKit && moon check --deny-warn --target js Playground && moon test --target native Playground && moon test --target js Playground` | adding `ui-native`/`objc2` to the library `moon.mod` |
+| R9 | Live GUI check (from `examples/playground`) | `moon build --target native PlaygroundAppKit` then run the exe with `--smoke-test --screenshots ../../scratchpad/playground` | screenshots outside `scratchpad/` |
 | R14 | Clean rebuild if needed | `moon clean && ./scripts/ci.sh` | deleting `_build/` mid-loop |
 
 ## Guardrails

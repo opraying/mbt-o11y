@@ -9,7 +9,7 @@
 /// the reconciler's pan recognizer re-emits them as pan gestures — so
 /// drag-pan and pinch/Cmd-wheel zoom work on the canvas node today.
 /// TEA apps that need Msg dispatch can instead wrap the returned node
-/// with `@UiNative.pan` / `@UiNative.on_zoom` (see cmd/playground).
+/// with `@UiNative.pan` / `@UiNative.on_zoom` (see examples/playground).
 
 ///|
 

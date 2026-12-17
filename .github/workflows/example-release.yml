@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       targets:
-        description: "Targets to release ('auto' reads cmd/playground/mx.jsonc [entry])"
+        description: "Targets to release ('auto' reads examples/playground/mx.jsonc [entry])"
         required: false
         type: string
         default: "auto"
@@ -44,8 +44,8 @@ jobs:
   release:
     uses: opraying/mbt-xtool/.github/workflows/release-app.yml@main
     with:
-      project_dir: "cmd/playground"
-      manifest: cmd/playground/mx.jsonc
+      project_dir: "examples/playground"
+      manifest: examples/playground/mx.jsonc
       tag: ${{ github.event.inputs.tag }}
       targets: ${{ github.event.inputs.targets || 'auto' }}
       deploy_pages: ${{ github.event.inputs.deploy_pages != 'false' }}

@@ -25,3 +25,5 @@
 /flake.nix
 /flake.lock
 /AGENTS.public.md
+/.github/
+/lefthook.yml
