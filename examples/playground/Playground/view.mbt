@@ -602,9 +602,8 @@ fn logs_page(_ : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
       @UiNative.hstack(spacing=8.0, align=Center, [
         @UiNative.vstack(grow=true, [
           @UiKitComponents.input(
-            value=m.log_query,
+            value=@Ui.Bind::of(m.log_query, fn(q) { dispatch(SetLogQuery(q)) }),
             placeholder="Filter messages…",
-            on_input=fn(q) { dispatch(SetLogQuery(q)) },
             testid="log-query",
             key="log-query",
           ),
