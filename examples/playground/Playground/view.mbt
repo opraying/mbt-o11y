@@ -852,8 +852,8 @@ fn profiles_page(m : Playground) -> Node {
 
 ///|
 fn header(_ : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
-  let tabs : Array[(String, String)] = Tab::all().map(fn(t) {
-    (t.id(), t.label())
+  let tabs = Tab::all().map(fn(t) {
+    @UiKitComponents.Item::new(t.id(), label=t.label())
   })
   let controls : Array[Node] = [
     @UiNative.button(
