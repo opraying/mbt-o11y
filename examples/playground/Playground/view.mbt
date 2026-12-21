@@ -898,13 +898,12 @@ fn header(_ : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
   ])
   let tab_bar = @UiKitComponents.tabs(
     items=tabs,
-    active=m.tab.id(),
-    on_select=fn(id) {
+    active=@Ui.Bind::of(m.tab.id(), fn(id) {
       match Tab::from_id(id) {
         Some(t) => dispatch(SelectTab(t))
         None => ()
       }
-    },
+    }),
     testid="tabs",
   )
   let padding = @UiHostCore.Insets::make(
