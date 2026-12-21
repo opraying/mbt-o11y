@@ -534,7 +534,7 @@ fn level_rgb(level : @O11y.LogLevel) -> UInt32 {
 }
 
 ///|
-fn logs_page(ctx : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
+fn logs_page(_ : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
   let w = m.full_chart_width()
   let filter = m.log_filter()
   let counts = m.logs.level_counts(filter)
@@ -602,7 +602,6 @@ fn logs_page(ctx : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
       @UiNative.hstack(spacing=8.0, align=Center, [
         @UiNative.vstack(grow=true, [
           @UiKitComponents.input(
-            ctx,
             value=m.log_query,
             placeholder="Filter messages…",
             on_input=fn(q) { dispatch(SetLogQuery(q)) },
@@ -852,7 +851,7 @@ fn profiles_page(m : Playground) -> Node {
 }
 
 ///|
-fn header(ctx : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
+fn header(_ : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
   let tabs : Array[(String, String)] = Tab::all().map(fn(t) {
     (t.id(), t.label())
   })
@@ -898,7 +897,6 @@ fn header(ctx : Ctx, dispatch : (Msg) -> Unit, m : Playground) -> Node {
     ),
   ])
   let tab_bar = @UiKitComponents.tabs(
-    ctx,
     items=tabs,
     active=m.tab.id(),
     on_select=fn(id) {
