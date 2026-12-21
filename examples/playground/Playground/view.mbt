@@ -202,7 +202,7 @@ fn segment(
   match dot {
     Some(rgb) =>
       children.push(
-        @UiKitReactive.comp_box(
+        @UiKitAuthoring.comp_box(
           class="rounded-full shrink-0" +
             (if active { "" } else { " opacity-30" }),
           width=Some(8.0),
@@ -213,7 +213,7 @@ fn segment(
     None => ()
   }
   children.push(
-    @UiKitReactive.comp_text(
+    @UiKitAuthoring.comp_text(
       label,
       class="text-[11px] " +
         (if active {
@@ -790,16 +790,16 @@ fn profiles_page(m : Playground) -> Node {
     head.push(caption("click a function below to highlight it"))
   }
   let table : Array[Node] = [
-    @UiKitReactive.comp_row(class="w-full px-2 shrink-0", children=[
-      @UiKitReactive.comp_text(
+    @UiKitAuthoring.comp_row(class="w-full px-2 shrink-0", children=[
+      @UiKitAuthoring.comp_text(
         "Function",
         class="flex-1 min-w-0 text-[10px] font-bold uppercase text-muted-foreground",
       ),
-      @UiKitReactive.comp_text(
+      @UiKitAuthoring.comp_text(
         "Self",
         class="w-[72px] text-right text-[10px] font-bold uppercase text-muted-foreground",
       ),
-      @UiKitReactive.comp_text(
+      @UiKitAuthoring.comp_text(
         "Total",
         class="w-[72px] text-right text-[10px] font-bold uppercase text-muted-foreground",
       ),
@@ -819,15 +819,15 @@ fn profiles_page(m : Playground) -> Node {
       .prop_str("testid", "top-fn-\{i}")
       .on_ex("click", fn(_) { Some(Highlight(name)) })
       .children([
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           name,
           class="flex-1 min-w-0 text-[11px] font-mono truncate",
         ),
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           fixed(self_v / total * 100.0, 1) + "%",
           class="w-[72px] text-right text-[11px] font-mono",
         ),
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           fixed(total_v / total * 100.0, 1) + "%",
           class="w-[72px] text-right text-[11px] font-mono text-muted-foreground",
         ),

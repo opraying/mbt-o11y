@@ -114,7 +114,7 @@ pub fn[Msg, R] trace_waterfall_view(
     Some(model) => layers.push(@charts_ui.tooltip_card(model, rect, id))
     None => ()
   }
-  @UiKitReactive.comp_col(id~, class="gap-2 shrink-0", width=Some(width), children=[
+  @UiKitAuthoring.comp_col(id~, class="gap-2 shrink-0", width=Some(width), children=[
     overview,
     layered(layers, width, height),
   ])
@@ -185,7 +185,7 @@ pub fn[Msg, R] flame_graph_chart(
     height,
     id=id + "-canvas",
   )
-  @UiKitReactive.comp_col(
+  @UiKitAuthoring.comp_col(
     id~,
     class="overflow-hidden rounded-md shrink-0",
     width=Some(width),
@@ -273,7 +273,7 @@ pub fn[Msg, R] trace_waterfall_chart(
     id=id + "-canvas",
     on_pointer_down_msg=on_down,
   )
-  @UiKitReactive.comp_col(
+  @UiKitAuthoring.comp_col(
     id~,
     class="overflow-hidden rounded-md shrink-0",
     width=Some(width),
@@ -316,7 +316,7 @@ pub fn[Msg, R] log_volume_chart(
     height,
     id=id + "-canvas",
   )
-  @UiKitReactive.comp_col(
+  @UiKitAuthoring.comp_col(
     id~,
     class="overflow-hidden rounded-md shrink-0",
     width=Some(width),
@@ -422,36 +422,36 @@ pub fn[Msg, R] log_list(
       }
       None => ()
     }
-    let time_text = @UiKitReactive.comp_text(
+    let time_text = @UiKitAuthoring.comp_text(
       log_time_label(e.time_ms),
       class="w-[92px] shrink-0 text-[11px] font-mono text-muted-foreground",
     )
-    let level_text = @UiKitReactive.comp_text(
+    let level_text = @UiKitAuthoring.comp_text(
       e.level.label().to_upper(),
       class="w-[52px] shrink-0 text-[11px] font-mono font-bold " +
         level_text_class(e.level),
     )
-    let service_text = @UiKitReactive.comp_text(
+    let service_text = @UiKitAuthoring.comp_text(
       e.service,
       class="w-[110px] shrink-0 text-[11px] font-mono truncate",
     )
-    let msg_text = @UiKitReactive.comp_text(
+    let msg_text = @UiKitAuthoring.comp_text(
       e.message,
       class="flex-1 min-w-0 text-[11px] font-mono truncate",
     )
-    let bar = @UiKitReactive.comp_col(
+    let bar = @UiKitAuthoring.comp_col(
       class="w-[3px] self-stretch shrink-0 rounded " + level_bar_class(e.level),
       width=Some(3.0),
     )
     rows.push(b.children([bar, time_text, level_text, service_text, msg_text]))
     if expanded_index == Some(i) {
       rows.push(
-        @UiKitReactive.comp_col(class="w-full px-3 py-1.5 gap-0.5 shrink-0", children=[
-          @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_col(class="w-full px-3 py-1.5 gap-0.5 shrink-0", children=[
+          @UiKitAuthoring.comp_text(
             e.message,
             class="text-[11px] font-mono break-all",
           ),
-          @UiKitReactive.comp_text(
+          @UiKitAuthoring.comp_text(
             "service=\{e.service} trace_id=\{e.trace_id}",
             class="text-[10px] font-mono text-muted-foreground",
           ),
@@ -460,7 +460,7 @@ pub fn[Msg, R] log_list(
     }
     i = i + 1
   }
-  @UiKitReactive.comp_col(
+  @UiKitAuthoring.comp_col(
     id~,
     class="shrink-0 gap-0.5",
     width=if width > 0.0 { Some(width) } else { None },
@@ -482,25 +482,25 @@ pub fn[Msg, R] trace_list(
   id~ : String = "o11y-trace-list",
 ) -> @Ui.ViewNode[Msg, R] {
   let header_cls = "text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
-  let header = @UiKitReactive.comp_row(class="w-full px-2 pb-1 shrink-0", children=[
-    @UiKitReactive.comp_text(
+  let header = @UiKitAuthoring.comp_row(class="w-full px-2 pb-1 shrink-0", children=[
+    @UiKitAuthoring.comp_text(
       "Trace ID",
       class="w-[96px] shrink-0 " + header_cls,
     ),
-    @UiKitReactive.comp_text("Root Span", class="flex-1 min-w-0 " + header_cls),
-    @UiKitReactive.comp_text(
+    @UiKitAuthoring.comp_text("Root Span", class="flex-1 min-w-0 " + header_cls),
+    @UiKitAuthoring.comp_text(
       "Services",
       class="w-[150px] shrink-0 " + header_cls,
     ),
-    @UiKitReactive.comp_text(
+    @UiKitAuthoring.comp_text(
       "Spans",
       class="w-[44px] shrink-0 text-right " + header_cls,
     ),
-    @UiKitReactive.comp_text(
+    @UiKitAuthoring.comp_text(
       "Duration",
       class="w-[76px] shrink-0 text-right " + header_cls,
     ),
-    @UiKitReactive.comp_text(
+    @UiKitAuthoring.comp_text(
       "Status",
       class="w-[56px] shrink-0 text-right " + header_cls,
     ),
@@ -536,27 +536,27 @@ pub fn[Msg, R] trace_list(
       })
     rows.push(
       b.children([
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           tr.trace_id,
           class="w-[96px] shrink-0 text-[11px] font-mono text-amber-800 dark:text-amber-300 truncate",
         ),
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           tr.root_name,
           class="flex-1 min-w-0 text-[11px] font-semibold truncate",
         ),
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           services_text,
           class="w-[150px] shrink-0 text-[11px] font-mono text-muted-foreground truncate",
         ),
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           tr.span_count.to_string(),
           class="w-[44px] shrink-0 text-[11px] font-mono text-right",
         ),
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           @chart.format_value(tr.duration_ms, unit="ms"),
           class="w-[76px] shrink-0 text-[11px] font-mono text-right",
         ),
-        @UiKitReactive.comp_text(
+        @UiKitAuthoring.comp_text(
           status_text,
           class="w-[56px] shrink-0 text-center " + status_cls,
         ),
@@ -564,7 +564,7 @@ pub fn[Msg, R] trace_list(
     )
     i = i + 1
   }
-  @UiKitReactive.comp_col(
+  @UiKitAuthoring.comp_col(
     id~,
     class="shrink-0 gap-0.5",
     width=if width > 0.0 { Some(width) } else { None },

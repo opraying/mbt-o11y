@@ -6,7 +6,6 @@ import {
   "opraying/ui/Ui",
   "opraying/ui-core/UiHostCore",
   "opraying/ui-runtime/UiNative",
-  "opraying/ui-kit/UiKitReactive",
   "opraying/ui-kit/UiKitAuthoring",
   "opraying/ui-kit/UiKitComponents",
   "opraying/ui-kit/UiKitSkinCore",
