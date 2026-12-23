@@ -868,7 +868,7 @@ fn run_perf(
         ),
         ("bands", fn(c) { c is FillBand(_, _, _, _, _) }),
         ("strokes", fn(c) { c is StrokePath(_, _, _) }),
-        ("text", fn(c) { c is DrawText(_, _, _, _, _, _, _, _, _, _) }),
+        ("text", fn(c) { c is DrawText(_) }),
         (
           "other",
           fn(c) {
@@ -876,7 +876,7 @@ fn run_perf(
             is (FillPath(_, _, _)
             | FillBand(_, _, _, _, _)
             | StrokePath(_, _, _)
-            | DrawText(_, _, _, _, _, _, _, _, _, _)))
+            | DrawText(_)))
           },
         ),
       ]
